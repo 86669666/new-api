@@ -348,12 +348,14 @@ func OrganizationTaskReadHandler(kind string) gin.HandlerFunc {
 			return
 		}
 		if task.BillingProtocol == model.OrganizationTaskBillingProtocol && kind != "detail" {
-			task, actorRole, err = model.ReadOrganizationTaskWithContext(c.Request.Context(), identity, orgID, rowID, false)
-			if err != nil {
-				writeOrganizationAccessDenial(c, identity.UserID, actorRole, orgID, err)
-				return
+			recheck := func() (*model.Task, error) {
+				fresh, role, err := model.ReadOrganizationTaskWithContext(c.Request.Context(), identity, orgID, rowID, false)
+				actorRole = role
+				return fresh, err
 			}
-			serveOrganizationTaskArtifact(c, task, kind, orgID, rowID)
+			if err := serveOrganizationTaskArtifact(c, task, kind, recheck); err != nil {
+				writeOrganizationAccessDenial(c, identity.UserID, actorRole, orgID, err)
+			}
 			return
 		}
 		beforePublish := func() error {
@@ -398,24 +400,72 @@ func OrganizationTaskReadHandler(kind string) gin.HandlerFunc {
 	}
 }
 
-func serveOrganizationTaskArtifact(c *gin.Context, task *model.Task, kind string, orgID, rowID int64) {
+func serveOrganizationTaskArtifact(c *gin.Context, task *model.Task, kind string, recheck func() (*model.Task, error)) error {
 	const contentType = "application/octet-stream"
-	artifact := task.OrganizationArtifact()
-	if len(artifact) == 0 || kind == "content" && c.Param("artifact_key") != model.OrganizationTaskResultKey {
-		writeTaskArtifactError(c, http.StatusNotFound, "artifact_not_found", "Task or artifact not found")
-		return
-	}
 	if kind == "artifacts" {
-		contentURL := fmt.Sprintf("/api/organizations/%d/tasks/%d/artifacts/%s/content", orgID, rowID, model.OrganizationTaskResultKey)
-		common.ApiSuccess(c, gin.H{"task_row_id": strconv.FormatInt(rowID, 10), "task_id": task.TaskID,
-			"artifacts": []taskArtifactResponse{{Key: model.OrganizationTaskResultKey, Type: "file", MimeType: contentType, ContentURL: contentURL}}})
-		return
+		fresh, err := recheck()
+		if err != nil {
+			return err
+		}
+		base := fmt.Sprintf("/api/organizations/%d/tasks/%d/artifacts/", fresh.OrganizationID, fresh.ID)
+		refs := fresh.OrganizationFileRefs()
+		items := make([]taskArtifactResponse, 0, max(1, len(refs)))
+		if len(fresh.OrganizationArtifact()) != 0 {
+			key := model.OrganizationTaskResultKey
+			items = append(items, taskArtifactResponse{Key: key, Type: "file", MimeType: contentType, ContentURL: base + key + "/content"})
+		}
+		for index := range refs {
+			key := model.OrganizationTaskResultKey + "-" + strconv.Itoa(index+1)
+			items = append(items, taskArtifactResponse{Key: key, Type: "file", MimeType: contentType, ContentURL: base + key + "/content"})
+		}
+		if len(items) == 0 {
+			return model.ErrOrganizationNotFound
+		}
+		common.ApiSuccess(c, gin.H{"task_row_id": strconv.FormatInt(fresh.ID, 10), "task_id": fresh.TaskID, "artifacts": items})
+		return nil
 	}
-	c.Header("Content-Disposition", `attachment; filename="task-result.bin"`)
+	key := c.Param("artifact_key")
+	var data []byte
+	var digest string
+	if key == model.OrganizationTaskResultKey {
+		fresh, err := recheck()
+		if err != nil {
+			return err
+		}
+		data = fresh.OrganizationArtifact()
+		digest = fmt.Sprintf("%x", sha256.Sum256(data))
+	} else {
+		refs := task.OrganizationFileRefs()
+		for i, ref := range refs {
+			if key != model.OrganizationTaskResultKey+"-"+strconv.Itoa(i+1) {
+				continue
+			}
+			stored, err := model.ReadOrganizationTaskFile(c.Request.Context(), task, i+1)
+			fresh, accessErr := recheck()
+			if accessErr != nil {
+				return accessErr
+			}
+			if err != nil {
+				return err
+			}
+			current := fresh.OrganizationFileRefs()
+			if fresh.TaskID != task.TaskID || len(current) <= i || current[i] != ref {
+				return model.ErrOrganizationNotFound
+			}
+			data, digest = stored, ref.SHA256
+			break
+		}
+	}
+	if len(data) == 0 {
+		writeTaskArtifactError(c, http.StatusNotFound, "artifact_not_found", "Task or artifact not found")
+		return nil
+	}
+	c.Header("Content-Disposition", `attachment; filename="task-`+key+`.bin"`)
 	c.Header("Content-Type", contentType)
 	c.Header("X-Content-Type-Options", "nosniff")
-	c.Header("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(artifact)))
-	service.ServePrivateMediaContent(c, artifact)
+	c.Header("ETag", `"`+digest+`"`)
+	service.ServePrivateMediaContent(c, data)
+	return nil
 }
 
 func writeOrganizationAccessError(c *gin.Context, err error) string {

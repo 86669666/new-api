@@ -147,7 +147,8 @@ type TaskPrivateData struct {
 	// value keeps historical rows retained and retrievable.
 	ResultDiscarded bool `json:"result_discarded,omitempty"`
 	// OrganizationResult is the immutable output of a settled organization task.
-	OrganizationResult []byte `json:"organization_result,omitempty"`
+	OrganizationResult []byte                    `json:"organization_result,omitempty"`
+	OrganizationFiles  []OrganizationTaskFileRef `json:"organization_files,omitempty"`
 }
 
 type TaskExecutionSnapshot struct {
@@ -226,7 +227,7 @@ func (p TaskPrivateData) Value() (driver.Value, error) {
 		p.Execution == nil && p.BillingSource == "" && p.SubscriptionId == 0 &&
 		p.TokenId == 0 && p.NodeName == "" && p.BillingContext == nil &&
 		!p.ResponsesBackground && len(p.PluginState) == 0 && p.PollFailures == 0 &&
-		!p.ResultDiscarded && len(p.OrganizationResult) == 0 {
+		!p.ResultDiscarded && len(p.OrganizationResult) == 0 && len(p.OrganizationFiles) == 0 {
 		return nil, nil
 	}
 	// 同 Properties.Value:string 避免 PG simple protocol 的 bytea 编码。

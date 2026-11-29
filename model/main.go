@@ -390,6 +390,7 @@ func migrateDB() error {
 		&MidjourneyImageVersion{},
 		&MidjourneyImageShare{},
 		&PersonalTaskImage{},
+		&OrganizationTaskFile{},
 		&LegacyMediaSnapshot{},
 		&LegacyMediaSnapshotEntry{},
 		&LegacyMediaRouteObservation{},

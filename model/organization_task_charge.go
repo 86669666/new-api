@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -261,8 +262,28 @@ func cancelUnsentOrganizationTask(ctx context.Context, receipt OrganizationTaskR
 // FinishOrganizationTask publishes the public terminal status and the charge
 // transition as one commit, through the original wallet even after revocation.
 func FinishOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt, actual int64, noCharge bool, artifact []byte) error {
+	return finishOrganizationTask(ctx, receipt, actual, noCharge, artifact, nil)
+}
+
+func FinishOrganizationTaskFiles(ctx context.Context, receipt OrganizationTaskReceipt, actual int64, files [][]byte) error {
+	if len(files) == 0 || len(files) > OrganizationTaskFileMaxCount {
+		return ErrOrganizationInvalidInput
+	}
+	return finishOrganizationTask(ctx, receipt, actual, false, nil, files)
+}
+
+func finishOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt, actual int64, noCharge bool, artifact []byte, files [][]byte) error {
 	if actual < 0 || actual > math.MaxInt32 || len(artifact) > OrganizationTaskResultMaxBytes || noCharge && (actual != 0 || len(artifact) != 0) {
 		return ErrOrganizationInvalidInput
+	}
+	refs := make([]OrganizationTaskFileRef, 0, len(files))
+	var total int
+	for _, file := range files {
+		total += len(file)
+		if len(file) == 0 || len(file) > OrganizationTaskFileMaxBytes || total > OrganizationTaskFilesMaxBytes {
+			return ErrOrganizationInvalidInput
+		}
+		refs = append(refs, organizationTaskFileRef(file))
 	}
 	return withLockedOrganizationTask(ctx, receipt, func(tx *gorm.DB, org Organization, wallet *OrganizationWallet, charge *OrganizationCharge, task Task) error {
 		if receipt.UpstreamID == "" || task.PrivateData.UpstreamTaskID != receipt.UpstreamID ||
@@ -274,8 +295,27 @@ func FinishOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt
 			target, status = OrganizationChargeReleased, TaskStatus(TaskStatusFailure)
 		}
 		if task.BillingState == TaskBillingSettled && (task.Status != status || int64(task.Quota) != actual ||
-			charge.State != target || !bytes.Equal(task.PrivateData.OrganizationResult, artifact)) {
+			charge.State != target || !bytes.Equal(task.PrivateData.OrganizationResult, artifact) ||
+			!slices.Equal(task.PrivateData.OrganizationFiles, refs)) {
 			return ErrOrganizationConflict
+		}
+		if len(refs) != 0 && task.BillingState == TaskBillingSettled {
+			var count int64
+			if err := task.organizationTaskFiles(tx).Count(&count).Error; err != nil {
+				return err
+			}
+			if count != int64(len(files)) {
+				return ErrOrganizationConflict
+			}
+			for index, file := range files {
+				stored, err := task.loadOrganizationTaskFile(tx, index+1)
+				if errors.Is(err, ErrOrganizationNotFound) || err == nil && !bytes.Equal(stored, file) {
+					return ErrOrganizationConflict
+				}
+				if err != nil {
+					return err
+				}
+			}
 		}
 		if err := applyOrganizationChargeTransition(tx, org, wallet, charge, OrganizationChargeDispatched, target, actual); err != nil {
 			return err
@@ -283,7 +323,14 @@ func FinishOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt
 		if task.BillingState == TaskBillingSettled {
 			return nil
 		}
+		for index, file := range files {
+			row := OrganizationTaskFile{OrganizationID: task.OrganizationID, TaskRowID: task.ID, Position: index + 1, Data: file}
+			if err := tx.Create(&row).Error; err != nil {
+				return err
+			}
+		}
 		task.PrivateData.OrganizationResult = artifact
+		task.PrivateData.OrganizationFiles = refs
 		return writeOrganizationTask(tx, task, map[string]any{"billing_state": TaskBillingSettled, "status": status, "quota": actual, "private_data": task.PrivateData,
 			"progress": "100%", "finish_time": organizationNow().Unix()})
 	})
@@ -291,10 +338,14 @@ func FinishOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt
 
 // OrganizationArtifact returns bytes only from the atomic successful terminal state.
 func (task *Task) OrganizationArtifact() []byte {
-	if task.BillingProtocol != OrganizationTaskBillingProtocol || task.OrganizationID <= 0 ||
-		task.BillingState != TaskBillingSettled || task.Status != TaskStatusSuccess || task.PrivateData.ResultDiscarded ||
+	if !task.organizationTaskSuccess() || len(task.PrivateData.OrganizationFiles) != 0 ||
 		len(task.PrivateData.OrganizationResult) > OrganizationTaskResultMaxBytes {
 		return nil
 	}
 	return task.PrivateData.OrganizationResult
+}
+
+func (task *Task) organizationTaskSuccess() bool {
+	return task.BillingProtocol == OrganizationTaskBillingProtocol && task.OrganizationID > 0 &&
+		task.BillingState == TaskBillingSettled && task.Status == TaskStatusSuccess && !task.PrivateData.ResultDiscarded
 }

@@ -40,6 +40,7 @@ type organizationTaskWorkerFixture struct {
 	Session             model.AuthSessionIdentity
 	Reservation         *model.OrganizationChargeRequest
 	Claim               bool
+	ArtifactSets        bool
 }
 
 func organizationTaskFixturePolicy(t *testing.T, cfg organizationTaskWorkerFixture) service.OrganizationTaskPolicy {
@@ -71,7 +72,7 @@ func organizationTaskFixturePolicy(t *testing.T, cfg organizationTaskWorkerFixtu
 			return errors.New("synthetic upstream did not confirm request")
 		}
 		// Include the base64 envelope for a one-byte-over-limit terminal result.
-		const maxResponse = (model.OrganizationTaskResultMaxBytes+3)*4/3 + 4096
+		const maxResponse = (model.OrganizationTaskFilesMaxBytes+3*model.OrganizationTaskFileMaxCount+3)*4/3 + 4096
 		raw, err = io.ReadAll(io.LimitReader(res.Body, maxResponse+1))
 		if err != nil || len(raw) > maxResponse {
 			return errors.New("invalid synthetic upstream response size")
@@ -79,7 +80,7 @@ func organizationTaskFixturePolicy(t *testing.T, cfg organizationTaskWorkerFixtu
 		return common.Unmarshal(raw, output)
 	}
 	return service.OrganizationTaskPolicy{OrganizationID: cfg.Org, ActorUserID: cfg.Actor, AdapterID: "node-fixture/v1",
-		Model: "synthetic-async", MaxUnits: 6, QuotaPerUnit: 10, Timeout: 5 * time.Second,
+		Model: "synthetic-async", MaxUnits: 6, QuotaPerUnit: 10, Timeout: 5 * time.Second, ArtifactSets: cfg.ArtifactSets,
 		Submit: func(ctx context.Context, dispatch service.OrganizationWalletSyncDispatch) (service.OrganizationTaskAcceptance, error) {
 			var out service.OrganizationTaskAcceptance
 			err := send(ctx, "/submit", dispatch, &out)
@@ -693,4 +694,272 @@ func TestOrganizationTaskCleanupDispatchRace(t *testing.T) {
 	assert.Equal(t, model.OrganizationChargeDispatched, current.Charge.State)
 	assert.NotZero(t, current.Charge.DispatchedAt)
 	assert.Empty(t, current.UpstreamID)
+}
+
+func TestOrganizationWalletTaskFileSet(t *testing.T) {
+	f := newOrganizationHTTPFixture(t)
+	require.NoError(t, f.db.AutoMigrate(&model.OrganizationCharge{}, &model.OrganizationTaskFile{}))
+	require.NoError(t, f.db.Create(&model.OrganizationWallet{OrganizationID: f.orgA, Balance: 500}).Error)
+	oldOrigins := common.SessionCookieTrustedURLs
+	common.SessionCookieTrustedURLs = []string{f.server.URL}
+	t.Cleanup(func() { common.SessionCookieTrustedURLs = oldOrigins })
+
+	files := [][]byte{
+		bytes.Repeat([]byte{0x61}, model.OrganizationTaskFileMaxBytes),
+		bytes.Repeat([]byte{0x62}, model.OrganizationTaskFileMaxBytes),
+	}
+	var mode, polls atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var result any
+		switch r.URL.Path {
+		case "/submit":
+			var in service.OrganizationWalletSyncDispatch
+			if common.DecodeJson(io.LimitReader(r.Body, 4096), &in) != nil || in.ChargeID <= 0 {
+				w.WriteHeader(400)
+				return
+			}
+			result = service.OrganizationTaskAcceptance{ChargeID: in.ChargeID, UpstreamID: strconv.FormatInt(in.ChargeID, 10)}
+		case "/poll":
+			var query service.OrganizationTaskQuery
+			if common.DecodeJson(io.LimitReader(r.Body, 4096), &query) != nil || query.UpstreamID != strconv.FormatInt(query.ChargeID, 10) {
+				w.WriteHeader(400)
+				return
+			}
+			polls.Add(1)
+			units := int64(4)
+			out := service.OrganizationTaskOutcome{ChargeID: query.ChargeID, UpstreamID: query.UpstreamID,
+				Terminal: true, Units: &units, Artifacts: files}
+			variant := mode.Load()
+			switch variant {
+			case 1:
+				out.Artifacts = [][]byte{make([]byte, len(files[0])+1)}
+			case 2:
+				out.Artifacts = [][]byte{files[0], files[1], {1}}
+			case 3:
+				out.Artifacts = [][]byte{{1}, {2}, {3}, {4}, {5}}
+			case 4:
+				out.Artifact = []byte("inline")
+			}
+			response := any(out)
+			if variant == 5 {
+				// Advertise a present but empty set, which omitempty would drop.
+				response = struct {
+					service.OrganizationTaskOutcome
+					Artifacts [][]byte
+				}{out, [][]byte{}}
+			}
+			raw, err := common.Marshal(response)
+			if err != nil {
+				w.WriteHeader(500)
+				return
+			}
+			_, _ = w.Write(raw)
+			return
+		default:
+			w.WriteHeader(404)
+			return
+		}
+		raw, err := common.Marshal(result)
+		if err != nil {
+			w.WriteHeader(500)
+			return
+		}
+		_, _ = w.Write(raw)
+	}))
+	t.Cleanup(upstream.Close)
+	cfg := organizationTaskWorkerFixture{Kind: f.mainKind, DSN: f.mainDSN, Endpoint: upstream.URL, Org: f.orgA,
+		Actor: f.users["member"].Id, ArtifactSets: true}
+	policy := organizationTaskFixturePolicy(t, cfg)
+	f.engine.POST("/api/organizations/:org_id/wallet/files-fixture", middleware.UserAuth(), controller.OrganizationWalletTaskHandler(policy))
+	submit := func(t *testing.T, suffix string) (string, model.OrganizationTaskReceipt) {
+		t.Helper()
+		endpoint := fmt.Sprintf("/api/organizations/%d/wallet/files-fixture", f.orgA)
+		raw, err := common.Marshal(map[string]string{"request_id": "71000000-0000-4000-8000-" + suffix, "text": "private task fixture"})
+		require.NoError(t, err)
+		code, _, payload := f.request(t, "POST", endpoint, "member", string(raw), http.Header{"Content-Type": {"application/json"}, "Origin": {f.server.URL}})
+		require.Equal(t, 202, code)
+		id := payload["data"].(map[string]any)["task_row_id"].(string)
+		var task model.Task
+		require.NoError(t, f.db.First(&task, id).Error)
+		var charge model.OrganizationCharge
+		chargeID, err := strconv.ParseInt(task.PrivateData.UpstreamTaskID, 10, 64)
+		require.NoError(t, err)
+		require.NoError(t, f.db.First(&charge, chargeID).Error)
+		return fmt.Sprintf("/api/organizations/%d/tasks/%s/artifacts", f.orgA, id), model.OrganizationTaskReceipt{
+			Charge: charge, TaskRowID: task.ID, PublicID: task.TaskID, UpstreamID: task.PrivateData.UpstreamTaskID}
+	}
+	check := func(t *testing.T, binding model.OrganizationTaskReceipt, expectedState string, balance, reserved, fileCount int64) {
+		t.Helper()
+		var charge model.OrganizationCharge
+		var wallet model.OrganizationWallet
+		var n int64
+		require.NoError(t, f.db.First(&charge, binding.Charge.ID).Error)
+		require.NoError(t, f.db.First(&wallet, binding.Charge.WalletID).Error)
+		require.NoError(t, f.db.Model(&model.OrganizationTaskFile{}).Where("task_row_id = ?", binding.TaskRowID).Count(&n).Error)
+		assert.Equal(t, expectedState, charge.State)
+		assert.Equal(t, balance, wallet.Balance)
+		assert.Equal(t, reserved, wallet.Reserved)
+		assert.Equal(t, fileCount, n)
+	}
+	base, task := submit(t, "000000000001")
+	first, second := base+"/result-1/content", base+"/result-2/content"
+	legacyPolicy := policy
+	legacyPolicy.ArtifactSets = false
+	require.NoError(t, service.PollOrganizationWalletTasks(t.Context(), legacyPolicy))
+	assert.Zero(t, polls.Load(), "old policy must not claim the new result contract")
+	status, _, _ := f.request(t, "GET", base, "member", "", nil)
+	assert.Equal(t, 404, status)
+
+	t.Run("second file write rolls back all state", func(t *testing.T) {
+		const callback = "test:second-organization-file-failure"
+		failed := errors.New("synthetic second file write failure")
+		require.NoError(t, f.db.Callback().Create().Before("gorm:create").Register(callback, func(tx *gorm.DB) {
+			if row, ok := tx.Statement.Dest.(*model.OrganizationTaskFile); ok && row.Position == 2 {
+				_ = tx.AddError(failed)
+			}
+		}))
+		err := service.PollOrganizationWalletTasks(t.Context(), policy)
+		require.NoError(t, f.db.Callback().Create().Remove(callback))
+		require.ErrorIs(t, err, failed)
+		check(t, task, model.OrganizationChargeDispatched, 500, 60, 0)
+		var pending model.Task
+		require.NoError(t, f.db.First(&pending, task.TaskRowID).Error)
+		assert.Equal(t, model.TaskBillingReady, pending.BillingState)
+		assert.Empty(t, pending.PrivateData.OrganizationFiles)
+	})
+
+	t.Run("restarted worker delivers two full files", func(t *testing.T) {
+		raw, err := runOrganizationTaskFixtureProcess(t, cfg)
+		require.NoError(t, err, "fresh worker failed")
+		require.Contains(t, string(raw), "POLL_RESULT=ok")
+		check(t, task, model.OrganizationChargeSettled, 460, 0, 2)
+		require.NoError(t, model.FinishOrganizationTaskFiles(t.Context(), task, 40, files))
+		require.ErrorIs(t, model.FinishOrganizationTaskFiles(t.Context(), task, 40, [][]byte{files[1], files[0]}), model.ErrOrganizationConflict)
+		require.ErrorIs(t, model.FinishOrganizationTask(t.Context(), task, 40, false, []byte("different representation")), model.ErrOrganizationConflict)
+		check(t, task, model.OrganizationChargeSettled, 460, 0, 2)
+		status, _, payload := f.request(t, "GET", base, "member", "", nil)
+		require.Equal(t, 200, status)
+		items := payload["data"].(map[string]any)["artifacts"].([]any)
+		require.Len(t, items, 2)
+		assert.Equal(t, first, items[0].(map[string]any)["content_url"])
+		assert.Equal(t, second, items[1].(map[string]any)["content_url"])
+	})
+
+	download := func(t *testing.T, method, path, actor string, headers http.Header) (int, http.Header, []byte) {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), method, f.server.URL+path, nil)
+		require.NoError(t, err)
+		for name, values := range headers {
+			req.Header[name] = values
+		}
+		if actor != "" {
+			req.Header.Set("Authorization", "Bearer "+f.bearer[actor])
+		}
+		resp, err := f.client.Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, model.OrganizationTaskFileMaxBytes+1))
+		require.NoError(t, err)
+		return resp.StatusCode, resp.Header, raw
+	}
+	t.Run("private delivery and storage integrity", func(t *testing.T) {
+		status, _, body := download(t, "GET", first, "member", nil)
+		require.Equal(t, 200, status)
+		require.True(t, bytes.Equal(body, files[0]))
+		status, headers, body := download(t, "GET", second, "member", nil)
+		require.Equal(t, 200, status)
+		require.True(t, bytes.Equal(body, files[1]))
+		etag := headers.Get("ETag")
+		require.NotEmpty(t, etag)
+		assert.Equal(t, `attachment; filename="task-result-2.bin"`, headers.Get("Content-Disposition"))
+		status, h, body := download(t, "GET", first, "member", http.Header{"Range": {"bytes=2097150-"}})
+		require.Equal(t, 206, status)
+		assert.Equal(t, []byte("aa"), body)
+		assert.True(t, organizationPrivateNoStore(h.Values("Cache-Control")))
+		status, h, _ = download(t, "GET", first, "member", http.Header{"Range": {"bytes=2097152-"}})
+		assert.Equal(t, 416, status)
+		assert.True(t, organizationPrivateNoStore(h.Values("Cache-Control")))
+		status, _, body = download(t, "HEAD", second, "member", nil)
+		require.Equal(t, 200, status)
+		assert.Empty(t, body)
+		status, _, body = download(t, "GET", second, "member", http.Header{"If-None-Match": {etag}})
+		require.Equal(t, 304, status)
+		assert.Empty(t, body)
+		status, headers, _ = download(t, "GET", strings.Replace(second, fmt.Sprintf("/%d/", f.orgA), fmt.Sprintf("/%d/", f.orgB), 1), "foreign", nil)
+		assert.Equal(t, 404, status)
+		assert.Empty(t, headers.Get("ETag"))
+		t.Run("revocation during file read", func(t *testing.T) {
+			observed, resume := make(chan struct{}), make(chan struct{})
+			var release sync.Once
+			var delivered atomic.Bool
+			const callback = "test:organization-file-read"
+			require.NoError(t, f.db.Callback().Query().After("gorm:query").Register(callback, func(tx *gorm.DB) {
+				if tx.Statement.Table == "organization_task_files" && tx.Error == nil && delivered.CompareAndSwap(false, true) {
+					close(observed)
+					<-resume
+				}
+			}))
+			defer func() {
+				release.Do(func() { close(resume) })
+				require.NoError(t, f.db.Callback().Query().Remove(callback))
+			}()
+			req, err := http.NewRequestWithContext(t.Context(), "GET", f.server.URL+second, nil)
+			require.NoError(t, err)
+			req.Header.Set("Authorization", "Bearer "+f.bearer["member"])
+			req.Header.Set("If-None-Match", etag)
+			type response struct {
+				status  int
+				headers http.Header
+				err     error
+			}
+			done := make(chan response, 1)
+			go func() {
+				resp, err := f.client.Do(req)
+				if err != nil {
+					done <- response{err: err}
+					return
+				}
+				defer resp.Body.Close()
+				done <- response{status: resp.StatusCode, headers: resp.Header}
+			}()
+			select {
+			case <-observed:
+			case <-time.After(5 * time.Second):
+				t.Fatal("file query did not reach the authorization boundary")
+			}
+			membership := f.db.Model(&model.OrganizationMember{}).Where("organization_id = ? AND user_id = ?", f.orgA, cfg.Actor)
+			require.NoError(t, membership.UpdateColumn("removed_at", 1).Error)
+			release.Do(func() { close(resume) })
+			res := <-done
+			require.NoError(t, res.err)
+			assert.Equal(t, 404, res.status)
+			assert.Empty(t, res.headers.Get("ETag"))
+			assert.Empty(t, res.headers.Get("Content-Disposition"))
+			require.NoError(t, membership.UpdateColumn("removed_at", 0).Error)
+		})
+		row := f.db.Model(&model.OrganizationTaskFile{}).Where("task_row_id = ? AND position = ?", task.TaskRowID, 2)
+		require.NoError(t, row.UpdateColumn("data", files[0]).Error)
+		status, headers, _ = download(t, "GET", second, "member", http.Header{"If-None-Match": {etag}})
+		assert.Equal(t, 404, status)
+		assert.Empty(t, headers.Get("ETag"))
+		require.ErrorIs(t, model.FinishOrganizationTaskFiles(t.Context(), task, 40, files), model.ErrOrganizationConflict)
+		require.NoError(t, row.UpdateColumn("data", files[1]).Error)
+		require.NoError(t, f.db.Where("task_row_id = ? AND position = ?", task.TaskRowID, 2).Delete(&model.OrganizationTaskFile{}).Error)
+		status, headers, _ = download(t, "HEAD", second, "member", nil)
+		assert.Equal(t, 404, status)
+		assert.Empty(t, headers.Get("Content-Disposition"))
+		require.ErrorIs(t, model.FinishOrganizationTaskFiles(t.Context(), task, 40, files), model.ErrOrganizationConflict)
+		check(t, task, model.OrganizationChargeSettled, 460, 0, 1)
+	})
+
+	t.Run("invalid file sets preserve the reservation", func(t *testing.T) {
+		base, pending := submit(t, "000000000002")
+		for variant := int32(1); variant <= 5; variant++ {
+			mode.Store(variant)
+			require.ErrorIs(t, service.PollOrganizationWalletTasks(t.Context(), policy), service.ErrOrganizationChargeUnconfirmed, "variant %d", variant)
+			check(t, pending, model.OrganizationChargeDispatched, 460, 60, 0)
+		}
+		status, _, _ := f.request(t, "GET", base, "member", "", nil)
+		assert.Equal(t, 404, status)
+	})
 }
