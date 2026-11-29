@@ -1565,9 +1565,11 @@ def main():
     else:
         admission, bundle = consumer.configured_evidence(os.environ, int(time.time()))
         result = verify(admission, os.environ, GitHubReader(os.environ['GITHUB_TOKEN']), evidence_bundle=bundle)
-    print(json.dumps({key: result[key] for key in
-                      ('schema', 'candidate_sha', 'candidate_tree', 'check_run_id', 'receipt_sha256')},
-                     sort_keys=True))
+    if sys.argv[1:] == ['public-terminal'] and result['schema'] == automatic.TERMINAL_SCHEMA:
+        fields = ('schema', 'candidate_sha', 'candidate_tree', 'admission_id')
+    else:
+        fields = ('schema', 'candidate_sha', 'candidate_tree', 'check_run_id', 'receipt_sha256')
+    print(json.dumps({key: result[key] for key in fields}, sort_keys=True))
 
 
 if __name__ == '__main__':

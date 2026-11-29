@@ -1,7 +1,11 @@
 """Offline policy boundaries for PR 262. No publication, private reads or execution."""
 import copy
+import contextlib
 from hashlib import sha256
 import io
+import json
+import os
+import sys
 import time
 import unittest
 from unittest.mock import Mock, patch
@@ -188,6 +192,20 @@ class AutomaticReleaseTests(unittest.TestCase):
                                                               self.ref, 10401), 10402)
         with self.assertRaises(ValueError):
             policy.validate_timed_artifact(dict(request, candidate_sha='8'*40), 10010)
+
+    def test_native_cli_prints_the_automatic_subject(self):
+        result = self.auto.result(policy, self.admission, 500, self.control, self.ref, self.opened)
+        output = io.StringIO()
+        environment = {'QUALITY_RESULTS': '{"backend":"success","frontend":"success","database":"success"}',
+                       'GITHUB_TOKEN': 'inert-fixture-token'}
+        with patch.object(sys, 'argv', ['quality_results.py', 'public-terminal']), patch.dict(os.environ, environment), \
+             patch.object(policy, 'ci_premerge_event'), patch.object(policy, 'verify_public_terminal', return_value=result), \
+             contextlib.redirect_stdout(output):
+            policy.main()
+        self.assertEqual(json.loads(output.getvalue()), {
+            'schema': self.auto.TERMINAL_SCHEMA, 'candidate_sha': self.subject['candidate_sha'],
+            'candidate_tree': self.subject['candidate_tree'], 'admission_id': policy.consumer.digest(self.admission),
+        })
 
     def test_current_subject_rejects_an_already_merged_candidate_or_drift(self):
         repo = {'id':1423238398, 'full_name':policy.REPOSITORY}
