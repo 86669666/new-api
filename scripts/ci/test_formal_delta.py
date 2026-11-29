@@ -99,7 +99,8 @@ class AutomaticReleaseTests(unittest.TestCase):
 
     def setUp(self):
         self.auto = policy.automatic
-        self.shadow = self.auto.load_admission(policy)
+        self.shadow = dict(schema=self.auto.SCHEMA, mode='shadow', control_ref=self.ref,
+                           anchor=self.auto.load_admission(policy)['anchor'])
         anchor = self.shadow['anchor']
         self.subject = {
             'pull_number': anchor['pull_number'] + 1,
@@ -166,7 +167,7 @@ class AutomaticReleaseTests(unittest.TestCase):
     def test_shadow_never_enters_publisher(self):
         self.auto.validate_admission(policy, self.shadow, release=False)
         fetch = Mock()
-        with self.assertRaises((KeyError, ValueError)):
+        with patch.object(self.auto, 'load_admission', return_value=self.shadow), self.assertRaises(ValueError):
             self.auto.verify_for_signing(policy, self.reader, fetch, 500, self.control, self.ref, clock=lambda:10010)
         fetch.assert_not_called()
         self.reader.latest_run.assert_not_called()
