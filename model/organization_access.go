@@ -133,7 +133,7 @@ func ReadOrganizationTaskWithContext(ctx context.Context, identity AuthSessionId
 		}
 		settledStatus := statusOnly && !task.PrivateData.ResultDiscarded && task.BillingProtocol == OrganizationTaskBillingProtocol &&
 			task.BillingState == TaskBillingSettled && (task.Status == TaskStatusSuccess || task.Status == TaskStatusFailure)
-		if !task.ResultRetrievable() && !settledStatus {
+		if !task.ResultRetrievable() && !settledStatus && len(task.OrganizationArtifact()) == 0 {
 			return ErrOrganizationNotFound
 		}
 		_, err := validateOrganizationIdentity(s.tx, identity, organizationNow().Unix())

@@ -1,10 +1,13 @@
 package model
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"math"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"gorm.io/gorm"
@@ -12,7 +15,10 @@ import (
 
 const (
 	OrganizationTaskBillingProtocol = 2
+	OrganizationTaskResultKey       = "result"
+	OrganizationTaskResultMaxBytes  = 64 << 10
 	organizationTaskDispatched      = "dispatched"
+	organizationTaskIntentAge       = 2 * time.Minute
 )
 
 func organizationTaskBillingRef(chargeID int64) string {
@@ -133,14 +139,14 @@ func RecordOrganizationTaskHandle(ctx context.Context, receipt OrganizationTaskR
 	})
 }
 
-func organizationTaskPollQuery(ctx context.Context, orgID int64, actorID int, policyHash string) *gorm.DB {
+func organizationTaskWorkQuery(ctx context.Context, orgID int64, actorID int, policyHash, state string) *gorm.DB {
 	return DB.WithContext(ctx).Model(&Task{}).Where("organization_id = ? AND user_id = ? AND billing_protocol = ? AND billing_state = ? AND billing_progress = ?",
-		orgID, actorID, OrganizationTaskBillingProtocol, TaskBillingReady, policyHash)
+		orgID, actorID, OrganizationTaskBillingProtocol, state, policyHash)
 }
 
 func OrganizationTaskPollHighWater(ctx context.Context, orgID int64, actorID int, policyHash string) (int64, error) {
 	var id int64
-	err := organizationTaskPollQuery(ctx, orgID, actorID, policyHash).Select("COALESCE(MAX(id), 0)").Scan(&id).Error
+	err := organizationTaskWorkQuery(ctx, orgID, actorID, policyHash, TaskBillingReady).Select("COALESCE(MAX(id), 0)").Scan(&id).Error
 	return id, err
 }
 
@@ -150,24 +156,18 @@ func OrganizationTaskPollHighWater(ctx context.Context, orgID int64, actorID int
 func PendingOrganizationTasks(ctx context.Context, orgID int64, actorID int, policyHash string, after, through int64) ([]OrganizationTaskReceipt, int64, error) {
 	db := DB.WithContext(ctx)
 	var tasks []Task
-	err := organizationTaskPollQuery(ctx, orgID, actorID, policyHash).Where("id > ? AND id <= ?", after, through).
+	err := organizationTaskWorkQuery(ctx, orgID, actorID, policyHash, TaskBillingReady).Where("id > ? AND id <= ?", after, through).
 		Order("id").Limit(20).Find(&tasks).Error
 	if err != nil || len(tasks) == 0 {
 		return nil, 0, err
 	}
 	receipts := make([]OrganizationTaskReceipt, 0, len(tasks))
 	for _, task := range tasks {
-		if task.BillingRef == nil || task.PrivateData.UpstreamTaskID == "" {
+		if task.PrivateData.UpstreamTaskID == "" {
 			return nil, 0, ErrOrganizationConflict
 		}
-		raw, ok := strings.CutPrefix(*task.BillingRef, "organization-charge-")
-		id, err := strconv.ParseInt(raw, 10, 64)
-		if !ok || err != nil || id <= 0 || *task.BillingRef != organizationTaskBillingRef(id) {
-			return nil, 0, ErrOrganizationConflict
-		}
-		var charge OrganizationCharge
-		if err := db.Where("id = ? AND organization_id = ? AND actor_user_id = ? AND policy_hash = ?", id, orgID, actorID, policyHash).
-			First(&charge).Error; err != nil {
+		charge, err := organizationTaskCharge(db, task)
+		if err != nil {
 			return nil, 0, err
 		}
 		if charge.State == OrganizationChargeDispatched {
@@ -177,9 +177,74 @@ func PendingOrganizationTasks(ctx context.Context, orgID int64, actorID int, pol
 	return receipts, tasks[len(tasks)-1].ID, nil
 }
 
+func organizationTaskCharge(db *gorm.DB, task Task) (OrganizationCharge, error) {
+	var charge OrganizationCharge
+	if task.BillingRef == nil {
+		return charge, ErrOrganizationConflict
+	}
+	raw, ok := strings.CutPrefix(*task.BillingRef, "organization-charge-")
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if !ok || err != nil || id <= 0 || *task.BillingRef != organizationTaskBillingRef(id) {
+		return charge, ErrOrganizationConflict
+	}
+	err = db.Where("id = ? AND organization_id = ? AND actor_user_id = ? AND policy_hash = ?",
+		id, task.OrganizationID, task.UserId, task.BillingProgress).First(&charge).Error
+	return charge, err
+}
+
+// ReconcileUnsentOrganizationTasks recovers only expired reservations for the
+// configured worker. A durable dispatch claim is never expired by this pass.
+func ReconcileUnsentOrganizationTasks(ctx context.Context, orgID int64, actorID int, policyHash string) error {
+	expiredAt := organizationNow().Add(-organizationTaskIntentAge).Unix()
+	query := organizationTaskWorkQuery(ctx, orgID, actorID, policyHash, TaskBillingIntent).
+		Where("submit_time > 0 AND submit_time <= ?", expiredAt).Session(&gorm.Session{})
+	var through int64
+	if err := query.Select("COALESCE(MAX(id), 0)").Scan(&through).Error; err != nil {
+		return err
+	}
+	var result error
+	for after := int64(0); after < through; {
+		var tasks []Task
+		err := query.Where("id > ? AND id <= ?", after, through).Order("id").Limit(20).Find(&tasks).Error
+		if err != nil || len(tasks) == 0 {
+			return errors.Join(result, err)
+		}
+		for _, task := range tasks {
+			charge, err := organizationTaskCharge(DB.WithContext(ctx), task)
+			if err == nil {
+				err = cancelUnsentOrganizationTask(ctx, organizationTaskReceipt(charge, task), expiredAt)
+			}
+			if err != nil {
+				result = errors.Join(result, err)
+			}
+		}
+		after = tasks[len(tasks)-1].ID
+	}
+	return result
+}
+
 func CancelUnsentOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt) error {
+	return cancelUnsentOrganizationTask(ctx, receipt, 0)
+}
+
+func cancelUnsentOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt, expiredAt int64) error {
 	return withLockedOrganizationTask(ctx, receipt, func(tx *gorm.DB, org Organization, wallet *OrganizationWallet, charge *OrganizationCharge, task Task) error {
+		if expiredAt != 0 {
+			if task.SubmitTime <= 0 || task.SubmitTime > expiredAt {
+				return nil
+			}
+			if task.BillingState != TaskBillingIntent && charge.DispatchedAt != 0 ||
+				task.BillingState == TaskBillingCancelled && charge.State == OrganizationChargeReleased && charge.DispatchedAt == 0 {
+				return nil
+			}
+			if task.SubmitTime != charge.CreatedAt {
+				return ErrOrganizationConflict
+			}
+		}
 		if task.BillingState == TaskBillingIntent {
+			if charge.State != OrganizationChargeReserved || charge.DispatchedAt != 0 || task.PrivateData.UpstreamTaskID != "" {
+				return ErrOrganizationConflict
+			}
 			if err := applyOrganizationChargeTransition(tx, org, wallet, charge, OrganizationChargeReserved, OrganizationChargeReleased, 0); err != nil {
 				return err
 			}
@@ -195,8 +260,8 @@ func CancelUnsentOrganizationTask(ctx context.Context, receipt OrganizationTaskR
 
 // FinishOrganizationTask publishes the public terminal status and the charge
 // transition as one commit, through the original wallet even after revocation.
-func FinishOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt, actual int64, noCharge bool) error {
-	if actual < 0 || actual > math.MaxInt32 || noCharge && actual != 0 {
+func FinishOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt, actual int64, noCharge bool, artifact []byte) error {
+	if actual < 0 || actual > math.MaxInt32 || len(artifact) > OrganizationTaskResultMaxBytes || noCharge && (actual != 0 || len(artifact) != 0) {
 		return ErrOrganizationInvalidInput
 	}
 	return withLockedOrganizationTask(ctx, receipt, func(tx *gorm.DB, org Organization, wallet *OrganizationWallet, charge *OrganizationCharge, task Task) error {
@@ -208,7 +273,8 @@ func FinishOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt
 		if noCharge {
 			target, status = OrganizationChargeReleased, TaskStatus(TaskStatusFailure)
 		}
-		if task.BillingState == TaskBillingSettled && (task.Status != status || int64(task.Quota) != actual || charge.State != target) {
+		if task.BillingState == TaskBillingSettled && (task.Status != status || int64(task.Quota) != actual ||
+			charge.State != target || !bytes.Equal(task.PrivateData.OrganizationResult, artifact)) {
 			return ErrOrganizationConflict
 		}
 		if err := applyOrganizationChargeTransition(tx, org, wallet, charge, OrganizationChargeDispatched, target, actual); err != nil {
@@ -217,7 +283,18 @@ func FinishOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt
 		if task.BillingState == TaskBillingSettled {
 			return nil
 		}
-		return writeOrganizationTask(tx, task, map[string]any{"billing_state": TaskBillingSettled, "status": status, "quota": actual,
+		task.PrivateData.OrganizationResult = artifact
+		return writeOrganizationTask(tx, task, map[string]any{"billing_state": TaskBillingSettled, "status": status, "quota": actual, "private_data": task.PrivateData,
 			"progress": "100%", "finish_time": organizationNow().Unix()})
 	})
+}
+
+// OrganizationArtifact returns bytes only from the atomic successful terminal state.
+func (task *Task) OrganizationArtifact() []byte {
+	if task.BillingProtocol != OrganizationTaskBillingProtocol || task.OrganizationID <= 0 ||
+		task.BillingState != TaskBillingSettled || task.Status != TaskStatusSuccess || task.PrivateData.ResultDiscarded ||
+		len(task.PrivateData.OrganizationResult) > OrganizationTaskResultMaxBytes {
+		return nil
+	}
+	return task.PrivateData.OrganizationResult
 }

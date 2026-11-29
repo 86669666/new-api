@@ -28,17 +28,26 @@ func ServeLegacyMediaContent(c *gin.Context, route model.LegacyMediaRoute) (bool
 	if route.Family == model.LegacyMidjourneyImage {
 		c.Data(http.StatusOK, frozen.MIME, frozen.Data)
 	} else {
-		http.ServeContent(legacyMediaResponseWriter{c.Writer}, c.Request, "", time.Time{}, bytes.NewReader(frozen.Data))
+		ServePrivateMediaContent(c, frozen.Data)
 	}
 	return true, nil
 }
 
+// ServePrivateMediaContent writes already-authorized bytes with Range and
+// conditional response handling.
+func ServePrivateMediaContent(c *gin.Context, data []byte) {
+	http.ServeContent(privateMediaResponseWriter{c.Writer}, c.Request, "", time.Time{}, bytes.NewReader(data))
+}
+
 // ServeContent removes Cache-Control on range and precondition errors.
-type legacyMediaResponseWriter struct {
+type privateMediaResponseWriter struct {
 	http.ResponseWriter
 }
 
-func (w legacyMediaResponseWriter) WriteHeader(status int) {
+func (w privateMediaResponseWriter) WriteHeader(status int) {
 	w.Header().Set("Cache-Control", "private, no-store")
+	if status >= http.StatusBadRequest {
+		w.Header().Del("Content-Disposition")
+	}
 	w.ResponseWriter.WriteHeader(status)
 }
