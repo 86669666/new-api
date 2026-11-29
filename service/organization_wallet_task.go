@@ -43,6 +43,7 @@ type OrganizationTaskOutcome struct {
 	Terminal   bool
 	NoCharge   bool
 	Units      *int64
+	Artifact   []byte
 }
 
 func (p OrganizationTaskPolicy) digest() (string, error) {
@@ -105,11 +106,11 @@ func PollOrganizationWalletTasks(ctx context.Context, policy OrganizationTaskPol
 	if err != nil {
 		return err
 	}
+	result := model.ReconcileUnsentOrganizationTasks(ctx, policy.OrganizationID, policy.ActorUserID, hash)
 	through, err := model.OrganizationTaskPollHighWater(ctx, policy.OrganizationID, policy.ActorUserID, hash)
 	if err != nil {
-		return err
+		return errors.Join(result, err)
 	}
-	var result error
 	for after := int64(0); after < through; {
 		tasks, next, err := model.PendingOrganizationTasks(ctx, policy.OrganizationID, policy.ActorUserID, hash, after, through)
 		if err != nil {
@@ -137,17 +138,21 @@ func pollOrganizationWalletTask(ctx context.Context, policy OrganizationTaskPoli
 		return ErrOrganizationChargeUnconfirmed
 	}
 	if !out.Terminal {
+		if len(out.Artifact) != 0 {
+			return ErrOrganizationChargeUnconfirmed
+		}
 		return nil
 	}
 	if task.Charge.QuotaPerUnit <= 0 || out.NoCharge == (out.Units != nil) ||
-		out.Units != nil && (*out.Units < 0 || *out.Units > task.Charge.Reserved/task.Charge.QuotaPerUnit) {
+		out.Units != nil && (*out.Units < 0 || *out.Units > task.Charge.Reserved/task.Charge.QuotaPerUnit) ||
+		len(out.Artifact) > model.OrganizationTaskResultMaxBytes || out.NoCharge && len(out.Artifact) != 0 {
 		return ErrOrganizationChargeUnconfirmed
 	}
 	var actual int64
 	if out.Units != nil {
 		actual = *out.Units * task.Charge.QuotaPerUnit
 	}
-	return model.FinishOrganizationTask(context.WithoutCancel(ctx), task, actual, out.NoCharge)
+	return model.FinishOrganizationTask(context.WithoutCancel(ctx), task, actual, out.NoCharge, out.Artifact)
 }
 
 func organizationTaskCallExpired(ctx context.Context) bool {

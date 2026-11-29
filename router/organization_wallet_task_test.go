@@ -37,6 +37,9 @@ type organizationTaskWorkerFixture struct {
 	Kind, DSN, Endpoint string
 	Org                 int64
 	Actor               int
+	Session             model.AuthSessionIdentity
+	Reservation         *model.OrganizationChargeRequest
+	Claim               bool
 }
 
 func organizationTaskFixturePolicy(t *testing.T, cfg organizationTaskWorkerFixture) service.OrganizationTaskPolicy {
@@ -67,7 +70,13 @@ func organizationTaskFixturePolicy(t *testing.T, cfg organizationTaskWorkerFixtu
 		if res.StatusCode != http.StatusOK {
 			return errors.New("synthetic upstream did not confirm request")
 		}
-		return common.DecodeJson(io.LimitReader(res.Body, 4096), output)
+		// Include the base64 envelope for a one-byte-over-limit terminal result.
+		const maxResponse = (model.OrganizationTaskResultMaxBytes+3)*4/3 + 4096
+		raw, err = io.ReadAll(io.LimitReader(res.Body, maxResponse+1))
+		if err != nil || len(raw) > maxResponse {
+			return errors.New("invalid synthetic upstream response size")
+		}
+		return common.Unmarshal(raw, output)
 	}
 	return service.OrganizationTaskPolicy{OrganizationID: cfg.Org, ActorUserID: cfg.Actor, AdapterID: "node-fixture/v1",
 		Model: "synthetic-async", MaxUnits: 6, QuotaPerUnit: 10, Timeout: 5 * time.Second,
@@ -118,6 +127,19 @@ func TestOrganizationWalletTaskPollProcess(t *testing.T) {
 	model.DB = db
 	common.SetDatabaseTypes(common.DatabaseType(cfg.Kind), common.DatabaseType(cfg.Kind))
 	common.RedisEnabled = false
+	if cfg.Reservation != nil {
+		if cfg.Claim {
+			_, granted, err := model.DispatchOrganizationTask(t.Context(), cfg.Session, *cfg.Reservation)
+			require.NoError(t, err)
+			require.True(t, granted)
+			t.Log("DISPATCH_CLAIMED")
+			return
+		}
+		_, err := model.ReserveOrganizationTask(t.Context(), cfg.Session, *cfg.Reservation)
+		require.NoError(t, err)
+		fmt.Println("RESERVED_BEFORE_EXIT")
+		os.Exit(42)
+	}
 	err = service.PollOrganizationWalletTasks(t.Context(), organizationTaskFixturePolicy(t, cfg))
 	if errors.Is(err, service.ErrOrganizationChargeUnconfirmed) {
 		t.Log("POLL_RESULT=unconfirmed")
@@ -125,6 +147,20 @@ func TestOrganizationWalletTaskPollProcess(t *testing.T) {
 	}
 	require.NoError(t, err)
 	t.Log("POLL_RESULT=ok")
+}
+
+func runOrganizationTaskFixtureProcess(t *testing.T, cfg organizationTaskWorkerFixture) ([]byte, error) {
+	t.Helper()
+	binary, err := os.Executable()
+	require.NoError(t, err)
+	input, err := common.Marshal(cfg)
+	require.NoError(t, err)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, binary, "-test.run", "^TestOrganizationWalletTaskPollProcess$", "-test.v", "-test.timeout=15s")
+	cmd.Env = append(os.Environ(), "NEWAPI_ORGANIZATION_TASK_POLL_CHILD=issue8-de-20261128")
+	cmd.Stdin = bytes.NewReader(input)
+	return cmd.CombinedOutput()
 }
 
 func TestOrganizationWalletTask(t *testing.T) {
@@ -140,6 +176,7 @@ func TestOrganizationWalletTask(t *testing.T) {
 
 	var subjects sync.Map
 	var submissions, polls, mode atomic.Int32
+	artifact := bytes.Repeat([]byte{0xa5}, model.OrganizationTaskResultMaxBytes)
 	entered := make(chan struct{}, 1)
 	release := make(chan struct{})
 	var releaseOnce sync.Once
@@ -201,8 +238,13 @@ func TestOrganizationWalletTask(t *testing.T) {
 					out.Units = nil
 				}
 			case 2:
-				if actual == "zero cost" {
+				switch actual {
+				case "zero cost":
 					out.Units, out.NoCharge = nil, true
+				case "success":
+					out.Artifact = artifact
+				case "oversized":
+					out.Artifact = bytes.Repeat([]byte{0xa5}, len(artifact)+1)
 				}
 			default:
 				out.Terminal, out.Units = false, nil
@@ -240,16 +282,7 @@ func TestOrganizationWalletTask(t *testing.T) {
 	}
 	restartPoller := func(t *testing.T, want string) {
 		t.Helper()
-		binary, err := os.Executable()
-		require.NoError(t, err)
-		input, err := common.Marshal(cfg)
-		require.NoError(t, err)
-		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, binary, "-test.run", "^TestOrganizationWalletTaskPollProcess$", "-test.v", "-test.timeout=15s")
-		cmd.Env = append(os.Environ(), "NEWAPI_ORGANIZATION_TASK_POLL_CHILD=issue8-de-20261128")
-		cmd.Stdin = bytes.NewReader(input)
-		out, err := cmd.CombinedOutput()
+		out, err := runOrganizationTaskFixtureProcess(t, cfg)
 		// Avoid including fixture DSNs from nested driver diagnostics in output.
 		require.NoError(t, err, "fresh poller failed")
 		require.Contains(t, string(out), "POLL_RESULT="+want)
@@ -332,13 +365,16 @@ func TestOrganizationWalletTask(t *testing.T) {
 				_ = tx.AddError(failure)
 			}
 		}))
-		err := model.FinishOrganizationTask(t.Context(), binding, 40, false)
+		err := model.FinishOrganizationTask(t.Context(), binding, 40, false, artifact)
 		require.NoError(t, f.db.Callback().Update().Remove("fixture:abort-task-terminal"))
 		require.ErrorIs(t, err, failure)
 		checkWallet(t, 250, 180)
 		after := taskBinding(t, successID)
 		assert.Equal(t, binding, after)
 		assert.Equal(t, model.TaskStatus(model.TaskStatusSubmitted), after.Status)
+		var unchanged model.Task
+		require.NoError(t, f.db.First(&unchanged, binding.TaskRowID).Error)
+		assert.Empty(t, unchanged.PrivateData.OrganizationResult)
 
 		_, err = model.FinishOrganizationCharge(t.Context(), binding.Charge, 40, false)
 		require.ErrorIs(t, err, model.ErrOrganizationConflict, "sync settlement cannot split a task transaction")
@@ -368,10 +404,11 @@ func TestOrganizationWalletTask(t *testing.T) {
 
 		settled := taskBinding(t, successID)
 		refunded := taskBinding(t, zeroID)
-		require.NoError(t, model.FinishOrganizationTask(t.Context(), settled, 40, false))
-		require.NoError(t, model.FinishOrganizationTask(t.Context(), refunded, 0, true))
-		require.ErrorIs(t, model.FinishOrganizationTask(t.Context(), settled, 50, false), model.ErrOrganizationConflict)
-		require.ErrorIs(t, model.FinishOrganizationTask(t.Context(), settled, 0, true), model.ErrOrganizationConflict)
+		require.NoError(t, model.FinishOrganizationTask(t.Context(), settled, 40, false, artifact))
+		require.NoError(t, model.FinishOrganizationTask(t.Context(), refunded, 0, true, nil))
+		require.ErrorIs(t, model.FinishOrganizationTask(t.Context(), settled, 50, false, artifact), model.ErrOrganizationConflict)
+		require.ErrorIs(t, model.FinishOrganizationTask(t.Context(), settled, 40, false, []byte("replacement")), model.ErrOrganizationConflict)
+		require.ErrorIs(t, model.FinishOrganizationTask(t.Context(), settled, 0, true, nil), model.ErrOrganizationConflict)
 		assert.Equal(t, settled, taskBinding(t, successID))
 		assert.Equal(t, refunded, taskBinding(t, zeroID))
 		checkWallet(t, 210, 60)
@@ -401,8 +438,120 @@ func TestOrganizationWalletTask(t *testing.T) {
 		combined, err = common.Marshal(list)
 		require.NoError(t, err)
 		assert.NotContains(t, string(combined), "organization-task")
-		status, _, _ = f.request(t, "GET", fmt.Sprintf("/api/organizations/%d/tasks/%s/artifacts", f.orgA, successID), "owner", "", headers)
-		assert.Equal(t, 404, status)
+	})
+	t.Run("settled artifact uses private organization download", func(t *testing.T) {
+		base := fmt.Sprintf("/api/organizations/%d/tasks/%s/artifacts", f.orgA, successID)
+		code, responseHeaders, result := f.request(t, "GET", base, "owner", "", nil)
+		require.Equal(t, 200, code)
+		assert.True(t, organizationPrivateNoStore(responseHeaders.Values("Cache-Control")))
+		list := result["data"].(map[string]any)["artifacts"].([]any)
+		require.Len(t, list, 1)
+		content := base + "/result/content"
+		assert.Equal(t, map[string]any{"key": "result", "type": "file", "mime_type": "application/octet-stream", "content_url": content}, list[0])
+		download := func(method, endpoint, viewer string, headers http.Header) (int, http.Header, []byte) {
+			req, err := http.NewRequestWithContext(t.Context(), method, f.server.URL+endpoint, nil)
+			require.NoError(t, err)
+			for name, values := range headers {
+				req.Header[name] = values
+			}
+			if viewer != "" {
+				req.Header.Set("Authorization", "Bearer "+f.bearer[viewer])
+			}
+			resp, err := f.client.Do(req)
+			require.NoError(t, err)
+			defer resp.Body.Close()
+			raw, err := io.ReadAll(io.LimitReader(resp.Body, int64(len(artifact)+1)))
+			require.NoError(t, err)
+			return resp.StatusCode, resp.Header, raw
+		}
+		code, responseHeaders, raw := download("GET", content, "owner", nil)
+		require.Equal(t, 200, code)
+		assert.Equal(t, artifact, raw)
+		assert.Equal(t, `attachment; filename="task-result.bin"`, responseHeaders.Get("Content-Disposition"))
+		assert.Equal(t, "nosniff", responseHeaders.Get("X-Content-Type-Options"))
+		etag := responseHeaders.Get("ETag")
+		require.NotEmpty(t, etag)
+		for _, tc := range []struct {
+			method, path, viewer string
+			headers              http.Header
+			want                 int
+			size                 int
+		}{
+			{"HEAD", content, "owner", nil, 200, 0},
+			{"GET", content, "owner", http.Header{"Range": {"bytes=1-3"}}, 206, 3},
+			{"GET", content, "owner", http.Header{"If-None-Match": {etag}}, 304, 0},
+			{"GET", content, "owner", http.Header{"Range": {"bytes=70000-"}}, 416, -1},
+			{"HEAD", content, "member", http.Header{"If-None-Match": {etag}}, 404, 0},
+			{"GET", strings.Replace(content, fmt.Sprintf("/%d/", f.orgA), fmt.Sprintf("/%d/", f.orgB), 1), "foreign", nil, 404, -1},
+			{"GET", content, "", nil, 401, -1},
+			{"GET", base + "/different/content", "owner", nil, 404, -1},
+		} {
+			code, responseHeaders, raw := download(tc.method, tc.path, tc.viewer, tc.headers)
+			assert.Equal(t, tc.want, code, "%s %s %s", tc.method, tc.path, tc.viewer)
+			assert.True(t, organizationPrivateNoStore(responseHeaders.Values("Cache-Control")))
+			if tc.size >= 0 {
+				assert.Len(t, raw, tc.size)
+			}
+			if tc.want >= 400 {
+				assert.Empty(t, responseHeaders.Get("Content-Disposition"))
+			}
+		}
+		code, _, _ = f.request(t, "GET", fmt.Sprintf("/api/organizations/%d/tasks/%s/artifacts", f.orgA, zeroID), "owner", "", nil)
+		assert.Equal(t, 404, code)
+		t.Run("revoked before conditional response", func(t *testing.T) {
+			member := f.db.Model(&model.OrganizationMember{}).Where("organization_id = ? AND user_id = ?", f.orgA, actor.Id)
+			require.NoError(t, member.UpdateColumn("removed_at", 0).Error)
+			pool := &organizationTaskBatchPublicationPool{ConnPool: f.db.ConnPool, entered: make(chan struct{}), release: make(chan struct{})}
+			originalPool, originalStatementPool := f.db.ConnPool, f.db.Statement.ConnPool
+			f.db.ConnPool, f.db.Statement.ConnPool = pool, pool
+			const callback = "test:organization-wallet-task-artifact-publication"
+			var release sync.Once
+			defer func() {
+				release.Do(func() { close(pool.release) })
+				f.db.ConnPool, f.db.Statement.ConnPool = originalPool, originalStatementPool
+				require.NoError(t, f.db.Callback().Query().Remove(callback))
+			}()
+			require.NoError(t, f.db.Callback().Query().After("gorm:query").Register(callback, func(tx *gorm.DB) {
+				if transaction, ok := tx.Statement.ConnPool.(*organizationTaskBatchPublicationTx); ok && tx.Statement.Table == "tasks" && tx.Error == nil {
+					transaction.taskRead = true
+				}
+			}))
+			req, err := http.NewRequestWithContext(t.Context(), "GET", f.server.URL+content, nil)
+			require.NoError(t, err)
+			req.Header.Set("Authorization", "Bearer "+f.bearer["member"])
+			req.Header.Set("If-None-Match", etag)
+			type result struct {
+				status  int
+				headers http.Header
+				body    []byte
+				err     error
+			}
+			done := make(chan result, 1)
+			go func() {
+				resp, err := f.client.Do(req)
+				if err != nil {
+					done <- result{err: err}
+					return
+				}
+				defer resp.Body.Close()
+				raw, err := io.ReadAll(io.LimitReader(resp.Body, int64(len(artifact)+1)))
+				done <- result{resp.StatusCode, resp.Header, raw, err}
+			}()
+			select {
+			case <-pool.entered:
+			case <-time.After(5 * time.Second):
+				t.Fatal("first organization read did not finish")
+			}
+			require.NoError(t, member.UpdateColumn("removed_at", 1).Error)
+			release.Do(func() { close(pool.release) })
+			res := <-done
+			require.NoError(t, res.err)
+			assert.Equal(t, 404, res.status)
+			assert.Empty(t, res.headers.Get("ETag"))
+			assert.Empty(t, res.headers.Get("Content-Disposition"))
+			assert.True(t, organizationPrivateNoStore(res.headers.Values("Cache-Control")))
+			assert.NotEqual(t, artifact, res.body)
+		})
 	})
 	t.Run("unconfirmed early tasks do not starve following pages", func(t *testing.T) {
 		require.NoError(t, f.db.Model(&model.OrganizationMember{}).Where("organization_id = ? AND user_id = ?", f.orgA, actor.Id).
@@ -423,4 +572,125 @@ func TestOrganizationWalletTask(t *testing.T) {
 		assert.Equal(t, string(model.TaskStatusSuccess), detail["data"].(map[string]any)["status"])
 		checkWallet(t, 1960, 1260)
 	})
+	t.Run("restart reclaims expired unsent intent only", func(t *testing.T) {
+		identity := service.AuthIdentity{UserID: actor.Id, SessionID: f.sids["member"], UserAuthVersion: 1, SessionVersion: 1}
+		req := model.OrganizationChargeRequest{OrganizationID: f.orgA, RequestKey: key(200), QuotaPerUnit: 10, Reserve: 60,
+			PolicyHash: taskBinding(t, successID).Charge.PolicyHash, RequestHash: strings.Repeat("a", 64)}
+		crash := cfg
+		crash.Session, crash.Reservation = identity, &req
+		raw, err := runOrganizationTaskFixtureProcess(t, crash)
+		var quit *exec.ExitError
+		require.ErrorAs(t, err, &quit)
+		require.Equal(t, 42, quit.ExitCode())
+		require.Contains(t, string(raw), "RESERVED_BEFORE_EXIT")
+		expired, err := model.ReserveOrganizationTask(t.Context(), identity, req)
+		require.NoError(t, err)
+		freshReq, claimedReq := req, req
+		freshReq.RequestKey, claimedReq.RequestKey = key(201), key(202)
+		fresh, err := model.ReserveOrganizationTask(t.Context(), identity, freshReq)
+		require.NoError(t, err)
+		_, err = model.ReserveOrganizationTask(t.Context(), identity, claimedReq)
+		require.NoError(t, err)
+		claimed, granted, err := model.DispatchOrganizationTask(t.Context(), identity, claimedReq)
+		require.NoError(t, err)
+		require.True(t, granted)
+		oldTime := time.Now().Add(-3 * time.Minute).Unix()
+		require.NoError(t, f.db.Model(&model.Task{}).Where("id IN ?", []int64{expired.TaskRowID, claimed.TaskRowID}).
+			UpdateColumn("submit_time", oldTime).Error)
+		require.NoError(t, f.db.Model(&model.OrganizationCharge{}).Where("id IN ?", []int64{expired.Charge.ID, claimed.Charge.ID}).
+			UpdateColumn("created_at", oldTime).Error)
+		before := submissions.Load()
+		checkWallet(t, 1960, 1440)
+		restartPoller(t, "ok")
+		restartPoller(t, "ok")
+		checkWallet(t, 1960, 1380)
+		assert.Equal(t, before, submissions.Load())
+		tasks := []struct {
+			task   model.OrganizationTaskReceipt
+			charge string
+			status model.TaskStatus
+		}{
+			{expired, model.OrganizationChargeReleased, model.TaskStatusFailure},
+			{fresh, model.OrganizationChargeReserved, model.TaskStatusUnknown},
+			{claimed, model.OrganizationChargeDispatched, model.TaskStatusUnknown},
+		}
+		for _, expected := range tasks {
+			actual := taskBinding(t, strconv.FormatInt(expected.task.TaskRowID, 10))
+			assert.Equal(t, expected.charge, actual.Charge.State)
+			assert.Equal(t, expected.status, actual.Status)
+			assert.Empty(t, actual.UpstreamID)
+		}
+		_, granted, err = model.DispatchOrganizationTask(t.Context(), identity, req)
+		require.NoError(t, err)
+		assert.False(t, granted, "a stale sender cannot reclaim a cancelled intent")
+	})
+	t.Run("oversized terminal output stays unresolved", func(t *testing.T) {
+		code, receipt := submit(t, 203, "oversized")
+		require.Equal(t, 202, code)
+		id := receipt["data"].(map[string]any)["task_row_id"].(string)
+		restartPoller(t, "unconfirmed")
+		checkWallet(t, 1960, 1440)
+		assert.Equal(t, model.OrganizationChargeDispatched, taskBinding(t, id).Charge.State)
+		code, _, _ = f.request(t, "GET", fmt.Sprintf("/api/organizations/%d/tasks/%s/artifacts", f.orgA, id), "owner", "", nil)
+		assert.Equal(t, 404, code)
+	})
+}
+
+func TestOrganizationTaskCleanupDispatchRace(t *testing.T) {
+	f := newOrganizationHTTPFixture(t)
+	actor := f.users["member"]
+	require.NoError(t, f.db.AutoMigrate(&model.OrganizationCharge{}))
+	require.NoError(t, f.db.Create(&model.OrganizationWallet{OrganizationID: f.orgA, Balance: 250}).Error)
+	identity := service.AuthIdentity{UserID: actor.Id, SessionID: f.sids["member"], UserAuthVersion: 1, SessionVersion: 1}
+	req := model.OrganizationChargeRequest{OrganizationID: f.orgA, RequestKey: "92000000-0000-4000-8000-000000000204",
+		QuotaPerUnit: 10, Reserve: 60, PolicyHash: strings.Repeat("a", 64), RequestHash: strings.Repeat("b", 64)}
+	task, err := model.ReserveOrganizationTask(t.Context(), identity, req)
+	require.NoError(t, err)
+	oldTime := time.Now().Add(-3 * time.Minute).Unix()
+	require.NoError(t, f.db.Model(&model.Task{}).Where("id = ?", task.TaskRowID).UpdateColumn("submit_time", oldTime).Error)
+	require.NoError(t, f.db.Model(&model.OrganizationCharge{}).Where("id = ?", task.Charge.ID).UpdateColumn("created_at", oldTime).Error)
+	selected, continueCleanup := make(chan struct{}), make(chan struct{})
+	var resume sync.Once
+	var reached atomic.Bool
+	const callback = "test:organization-wallet-expired-candidate"
+	require.NoError(t, f.db.Callback().Query().After("gorm:query").Register(callback, func(tx *gorm.DB) {
+		rows, ok := tx.Statement.Dest.(*[]model.Task)
+		if !ok {
+			return
+		}
+		for _, row := range *rows {
+			if row.ID == task.TaskRowID && row.BillingState == model.TaskBillingIntent && reached.CompareAndSwap(false, true) {
+				close(selected)
+				<-continueCleanup
+			}
+		}
+	}))
+	defer func() {
+		resume.Do(func() { close(continueCleanup) })
+		require.NoError(t, f.db.Callback().Query().Remove(callback))
+	}()
+	result := make(chan error, 1)
+	go func() {
+		result <- model.ReconcileUnsentOrganizationTasks(t.Context(), f.orgA, actor.Id, req.PolicyHash)
+	}()
+	select {
+	case <-selected:
+	case <-time.After(5 * time.Second):
+		t.Fatal("expired intent was not selected by the cleanup worker")
+	}
+	claim := organizationTaskWorkerFixture{Kind: f.mainKind, DSN: f.mainDSN, Session: identity, Reservation: &req, Claim: true}
+	raw, err := runOrganizationTaskFixtureProcess(t, claim)
+	require.NoError(t, err, "a separate connection could not claim the reservation")
+	require.Contains(t, string(raw), "DISPATCH_CLAIMED")
+	resume.Do(func() { close(continueCleanup) })
+	require.NoError(t, <-result)
+	var wallet model.OrganizationWallet
+	require.NoError(t, f.db.Where("organization_id = ?", f.orgA).First(&wallet).Error)
+	assert.EqualValues(t, 250, wallet.Balance)
+	assert.EqualValues(t, 60, wallet.Reserved)
+	current, err := model.ReserveOrganizationTask(t.Context(), identity, req)
+	require.NoError(t, err)
+	assert.Equal(t, model.OrganizationChargeDispatched, current.Charge.State)
+	assert.NotZero(t, current.Charge.DispatchedAt)
+	assert.Empty(t, current.UpstreamID)
 }

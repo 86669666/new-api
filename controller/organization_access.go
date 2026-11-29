@@ -1,7 +1,9 @@
 package controller
 
 import (
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -345,6 +347,15 @@ func OrganizationTaskReadHandler(kind string) gin.HandlerFunc {
 			writeOrganizationAccessDenial(c, identity.UserID, actorRole, orgID, err)
 			return
 		}
+		if task.BillingProtocol == model.OrganizationTaskBillingProtocol && kind != "detail" {
+			task, actorRole, err = model.ReadOrganizationTaskWithContext(c.Request.Context(), identity, orgID, rowID, false)
+			if err != nil {
+				writeOrganizationAccessDenial(c, identity.UserID, actorRole, orgID, err)
+				return
+			}
+			serveOrganizationTaskArtifact(c, task, kind, orgID, rowID)
+			return
+		}
 		beforePublish := func() error {
 			_, role, err := model.ReadOrganizationTaskWithContext(c.Request.Context(), identity, orgID, rowID, kind == "detail")
 			actorRole = role
@@ -385,6 +396,26 @@ func OrganizationTaskReadHandler(kind string) gin.HandlerFunc {
 			writeOrganizationAccessError(c, model.ErrOrganizationInvalidInput)
 		}
 	}
+}
+
+func serveOrganizationTaskArtifact(c *gin.Context, task *model.Task, kind string, orgID, rowID int64) {
+	const contentType = "application/octet-stream"
+	artifact := task.OrganizationArtifact()
+	if len(artifact) == 0 || kind == "content" && c.Param("artifact_key") != model.OrganizationTaskResultKey {
+		writeTaskArtifactError(c, http.StatusNotFound, "artifact_not_found", "Task or artifact not found")
+		return
+	}
+	if kind == "artifacts" {
+		contentURL := fmt.Sprintf("/api/organizations/%d/tasks/%d/artifacts/%s/content", orgID, rowID, model.OrganizationTaskResultKey)
+		common.ApiSuccess(c, gin.H{"task_row_id": strconv.FormatInt(rowID, 10), "task_id": task.TaskID,
+			"artifacts": []taskArtifactResponse{{Key: model.OrganizationTaskResultKey, Type: "file", MimeType: contentType, ContentURL: contentURL}}})
+		return
+	}
+	c.Header("Content-Disposition", `attachment; filename="task-result.bin"`)
+	c.Header("Content-Type", contentType)
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(artifact)))
+	service.ServePrivateMediaContent(c, artifact)
 }
 
 func writeOrganizationAccessError(c *gin.Context, err error) string {
