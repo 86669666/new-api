@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "49a498ebb5ddf72e8f5ca200b261876baf99d845",
-    "candidate_sha": "60a959d6af4e89cd158460340e19c75eada39406",
-    "candidate_tree": "fbfbd9b0a7affc1416c7109a0532669ab265f1cf",
-    "check_id": 141416916969,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 46279998151,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "b48139bf988c337a8b4a1965a275370d569db7be",
-    "native_attempt": 2,
-    "native_job": 141417446111,
-    "proof_sha256": "b69c4d82583f4ad4c5d7a285c41c59fb3ef13bdccd4728faeeb960abca3ace97",
-    "pull_number": 283
-  },
-  "archive": {
-    "bytes": 5418,
-    "commit": "24a68eb7474404e1520febc5e196ba5a5cbd634b",
-    "path": "preparation/pr284-16de03c-reviewed-workflow.zip",
-    "sha256": "3307861aba1ca05901616c35c01cd2b1d081b19d85142bce8263439fded97303"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v2",
-  "expires_at": 1795990557,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 46304998731,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "696b554f70a9ae1f4f86c53098a5d0f3",
-  "not_before": 1795983297,
-  "review": {
-    "authority": "Codex expert hydra_review",
-    "scope": "Default formal workflow registration, exact automatic jobs and legacy compatibility",
-    "sha256": "502b37fb75834812b94b27115e0b238aa38f4d2c658b0d71d6458eb3bec69a51",
-    "source": "Independent candidate review 16de03c16828bf15adbe2091dbaf37494c3c18e0"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "b48139bf988c337a8b4a1965a275370d569db7be",
     "candidate_sha": "16de03c16828bf15adbe2091dbaf37494c3c18e0",
     "candidate_tree": "96266c039e4dffb055f31fb76e149252d58e2852",
-    "changed_files": 1,
-    "premerge_sha": "b449e56df1106e2c5514e29eea99b7625376d584",
+    "check_id": 141481257204,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 46304998731,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "cd6856d0e68fc6a29ade61f19608134105cbb2a5",
+    "native_attempt": 3,
+    "native_job": 141483024415,
+    "proof_sha256": "81902c2780d25f3e73f508c2cc672f7bfc001966b0db6fafb274aed446c08762",
     "pull_number": 284
+  },
+  "archive": {
+    "bytes": 14917,
+    "commit": "daeb8cf30e8a9596bcbb31ffac1d90287811f8f4",
+    "path": "preparation/pr285-dcfd7f23-reviewed-organization-task-runtime.zip",
+    "sha256": "549be9838f7fae72d90f7df173706b98b1a1121e4a001ccf064068da47ac5c4e"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v3",
+  "expires_at": 1795992881,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 46308364765,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "e82319798cafdca87571b6ddfbb1c05f",
+  "not_before": 1795985621,
+  "review": {
+    "authority": "Codex expert hydra_review",
+    "scope": "Org task process wiring, fixed adapter receipts, leased drain and three-engine isolated verification",
+    "sha256": "b4a115b7d6197a1ed2796d94e81479c76542c096b75b9973a61c4159a3f9d152",
+    "source": "Independent candidate review dcfd7f23e0e995c2df4c1dc80c6f3adf44537dc9"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "cd6856d0e68fc6a29ade61f19608134105cbb2a5",
+    "candidate_sha": "dcfd7f23e0e995c2df4c1dc80c6f3adf44537dc9",
+    "candidate_tree": "e32333abcda007ebdf024e81e499a30299abb8f4",
+    "changed_files": 9,
+    "premerge_sha": "a21f1f9589f4655a0a5252c75b8e3509b504602e",
+    "pull_number": 285
   }
 }
