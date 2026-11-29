@@ -23,6 +23,7 @@ type OrganizationTaskPolicy struct {
 	MaxUnits       int64
 	QuotaPerUnit   int64
 	Timeout        time.Duration
+	ArtifactSets   bool
 	Submit         func(context.Context, OrganizationWalletSyncDispatch) (OrganizationTaskAcceptance, error)
 	Poll           func(context.Context, OrganizationTaskQuery) (OrganizationTaskOutcome, error)
 }
@@ -44,6 +45,7 @@ type OrganizationTaskOutcome struct {
 	NoCharge   bool
 	Units      *int64
 	Artifact   []byte
+	Artifacts  [][]byte `json:",omitempty"`
 }
 
 func (p OrganizationTaskPolicy) digest() (string, error) {
@@ -51,7 +53,12 @@ func (p OrganizationTaskPolicy) digest() (string, error) {
 		p.Timeout <= 0 || p.Timeout > 30*time.Second || p.MaxUnits <= 0 || p.QuotaPerUnit <= 0 || p.MaxUnits > math.MaxInt32/p.QuotaPerUnit {
 		return "", model.ErrOrganizationForbidden
 	}
-	data, err := common.Marshal([]any{"organization-task/v1", p.OrganizationID, p.ActorUserID, p.AdapterID, p.Model,
+	protocol := "organization-task/v1"
+	if p.ArtifactSets {
+		// Workers without file-set support cannot claim tasks of this policy.
+		protocol = "organization-task/v2"
+	}
+	data, err := common.Marshal([]any{protocol, p.OrganizationID, p.ActorUserID, p.AdapterID, p.Model,
 		p.MaxUnits, p.QuotaPerUnit, p.Timeout})
 	if err != nil {
 		return "", err
@@ -138,7 +145,7 @@ func pollOrganizationWalletTask(ctx context.Context, policy OrganizationTaskPoli
 		return ErrOrganizationChargeUnconfirmed
 	}
 	if !out.Terminal {
-		if len(out.Artifact) != 0 {
+		if len(out.Artifact) != 0 || out.Artifacts != nil {
 			return ErrOrganizationChargeUnconfirmed
 		}
 		return nil
@@ -151,6 +158,16 @@ func pollOrganizationWalletTask(ctx context.Context, policy OrganizationTaskPoli
 	var actual int64
 	if out.Units != nil {
 		actual = *out.Units * task.Charge.QuotaPerUnit
+	}
+	if out.Artifacts != nil {
+		if !policy.ArtifactSets || out.NoCharge || len(out.Artifact) != 0 {
+			return ErrOrganizationChargeUnconfirmed
+		}
+		err := model.FinishOrganizationTaskFiles(context.WithoutCancel(ctx), task, actual, out.Artifacts)
+		if errors.Is(err, model.ErrOrganizationInvalidInput) {
+			return ErrOrganizationChargeUnconfirmed
+		}
+		return err
 	}
 	return model.FinishOrganizationTask(context.WithoutCancel(ctx), task, actual, out.NoCharge, out.Artifact)
 }
