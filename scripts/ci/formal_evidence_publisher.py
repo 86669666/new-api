@@ -59,7 +59,9 @@ def complete_terminal_check(check_id, request, token, reader, *, policy, clock=t
     policy.validate_gate(staged, request, completed=False)
     payload = {'status': 'completed', 'conclusion': 'success', 'output': {
         'title': 'Formal quality verified',
-        'summary': 'Complete formal evidence and both independent approvals were verified.',
+        'summary': ('The enrolled independent decision and both automated evidence jobs were verified.'
+                    if request['schema'] == 'box-quality-automated-terminal/v1' else
+                    'Complete formal evidence and both independent approvals were verified.'),
         'text': policy.consumer.canonical(request).decode(),
     }}
     timed = request['schema'] in policy.TIMED_TERMINAL_SCHEMAS
@@ -160,5 +162,42 @@ def publish_delta(reference, reader, fetch, publication, journal, installation_t
     else:
         raise ValueError('signed delta check changed on readback')
     policy.consumer.evidence.check_times(current, binding, int(clock()))
+    journal.consume(request, check_id)
+    return check_id
+
+
+def publish_automatic(reader, fetch, publication, journal, installation_token, run_id, control, ref,
+                      *, policy, clock=time.time):
+    """The dedicated App can complete only an enrolled, verified automatic release."""
+    verification = policy.automatic.verify_for_signing
+    request = verification(policy, reader, fetch, run_id, control, ref, clock=clock)
+    publication.verify_installation(request['repository_id'])
+    policy.require(not reader.formal_quality_checks(request['candidate_sha'], all_results=True),
+                   'automatic candidate already has a formal publication')
+    journal.claim(request)
+    check_id = publication.stage(request)
+    journal.stage(request, check_id)
+    policy.require(journal.pending(request) == check_id, 'missing exact pending automatic check')
+    staged = reader.check(check_id)
+    policy.require(staged['id'] == check_id, 'automatic check identity changed')
+    policy.validate_gate(staged, request, completed=False)
+    identity = request['artifact']['identity']
+    staged_at = policy.consumer.evidence.check_times(staged, identity, int(clock()), completed=False)
+    policy.require(verification(policy, reader, fetch, run_id, control, ref, clock=clock,
+                                staged_at=staged_at) == request,
+                   'automatic evidence changed before signing')
+    published = complete_terminal_check(check_id, request, installation_token, reader, policy=policy, clock=clock)
+    for delay in (0, 1, 2, 4):
+        if delay:
+            policy.validate_timed_artifact(request, int(clock()))
+            time.sleep(delay)
+        current = reader.formal_quality_checks(request['candidate_sha'], all_results=True)
+        if len(current) == 1 and policy.consumer.canonical(current[0]) == policy.consumer.canonical(published):
+            break
+    else:
+        raise ValueError('automatic signature changed on readback')
+    policy.require(published['id'] == check_id, 'wrong signed automatic check')
+    policy.validate_gate(published, request, completed=True)
+    policy.consumer.evidence.check_times(published, identity, int(clock()))
     journal.consume(request, check_id)
     return check_id

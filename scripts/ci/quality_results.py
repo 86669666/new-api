@@ -194,12 +194,16 @@ TERMINAL_SCHEMA_V29 = organization_views_delta.TERMINAL_SCHEMA
 TERMINAL_SCHEMA_V30 = organization_wallet_sync_delta.TERMINAL_SCHEMA
 TERMINAL_SCHEMA_V31 = organization_task_chain_delta.TERMINAL_SCHEMA
 TERMINAL_SCHEMA_V32 = organization_task_delivery_delta.TERMINAL_SCHEMA
+_automatic_spec = importlib.util.spec_from_file_location(
+    '_trusted_automatic_release', Path(__file__).with_name('formal_automatic_release.py'))
+automatic = importlib.util.module_from_spec(_automatic_spec)
+_automatic_spec.loader.exec_module(automatic)
 TERMINAL_SCHEMA_V33 = organization_task_fileset_delta.TERMINAL_SCHEMA
 TIMED_TERMINAL_SCHEMAS = (TERMINAL_SCHEMA_V4, TERMINAL_SCHEMA_V5, TERMINAL_SCHEMA_V6,
                           TERMINAL_SCHEMA_V7, TERMINAL_SCHEMA_V8, TERMINAL_SCHEMA_V9,
                           TERMINAL_SCHEMA_V10, TERMINAL_SCHEMA_V11, TERMINAL_SCHEMA_V12,
                           TERMINAL_SCHEMA_V13, TERMINAL_SCHEMA_V14, TERMINAL_SCHEMA_V15,
-                          TERMINAL_SCHEMA_V16, TERMINAL_SCHEMA_V17, TERMINAL_SCHEMA_V18, TERMINAL_SCHEMA_V19, TERMINAL_SCHEMA_V20, TERMINAL_SCHEMA_V21, TERMINAL_SCHEMA_V22, TERMINAL_SCHEMA_V23, TERMINAL_SCHEMA_V24, TERMINAL_SCHEMA_V25, TERMINAL_SCHEMA_V26, TERMINAL_SCHEMA_V27, TERMINAL_SCHEMA_V28, TERMINAL_SCHEMA_V29, TERMINAL_SCHEMA_V30, TERMINAL_SCHEMA_V31, TERMINAL_SCHEMA_V32, TERMINAL_SCHEMA_V33)
+                          TERMINAL_SCHEMA_V16, TERMINAL_SCHEMA_V17, TERMINAL_SCHEMA_V18, TERMINAL_SCHEMA_V19, TERMINAL_SCHEMA_V20, TERMINAL_SCHEMA_V21, TERMINAL_SCHEMA_V22, TERMINAL_SCHEMA_V23, TERMINAL_SCHEMA_V24, TERMINAL_SCHEMA_V25, TERMINAL_SCHEMA_V26, TERMINAL_SCHEMA_V27, TERMINAL_SCHEMA_V28, TERMINAL_SCHEMA_V29, TERMINAL_SCHEMA_V30, TERMINAL_SCHEMA_V31, TERMINAL_SCHEMA_V32, TERMINAL_SCHEMA_V33, automatic.TERMINAL_SCHEMA)
 REUSE_HOSTED = {'run_id': 44403089902, 'attempt': 1, 'workflow_blob': 'c123990e4a8c9fd981b721455a8edbc65b62dfc5'}
 FORMAL_WORKFLOW_ID = 402689897
 CI_WORKFLOW_ID = 389317795
@@ -402,6 +406,8 @@ def validate_timed_artifact(request, now):
         organization_task_delivery_delta.validate_reference(request['artifact'], now)
     elif request['schema'] == TERMINAL_SCHEMA_V33:
         organization_task_fileset_delta.validate_reference(request['artifact'], now)
+    elif request['schema'] == automatic.TERMINAL_SCHEMA:
+        automatic.validate_result(sys.modules[__name__], request, now)
     else:
         consumer.evidence.validate_reference(request['artifact'], now)
 
@@ -473,14 +479,19 @@ class GitHubReader:
         return consumer.api(f'/repos/{REPOSITORY}/contents/.github/workflows/ci.yml?ref={sha}',
                             self._token)['sha']
 
-    def formal_quality_check(self, sha):
+    def formal_quality_checks(self, sha, *, all_results=False):
         require(re.fullmatch('[0-9a-f]{40}', sha) is not None, 'invalid quality source')
+        selector = '&filter=all&per_page=100' if all_results else ''
         response = consumer.api(f'/repos/{REPOSITORY}/commits/{sha}/check-runs?'
-                                f'check_name=Box%20formal%20quality%20result&app_id={consumer.APP}',
+                                f'check_name=Box%20formal%20quality%20result&app_id={consumer.APP}{selector}',
                                 self._token)
-        require(response['total_count'] == 1 and len(response['check_runs']) == 1,
-                'unique signed formal quality result required')
-        return response['check_runs'][0]
+        require(response['total_count'] == len(response['check_runs']), 'incomplete formal check inventory')
+        return response['check_runs']
+
+    def formal_quality_check(self, sha):
+        checks = self.formal_quality_checks(sha)
+        require(len(checks) == 1, 'unique signed formal quality result required')
+        return checks[0]
 
 
 def successful_job(jobs, name, sha, steps):
@@ -802,6 +813,8 @@ def verify_public_terminal(environment, reader, *, clock=time.time):
         return organization_task_delivery_delta.verify_public(sys.modules[__name__], environment, reader, clock=clock)
     if isinstance(result, dict) and result.get('schema') == TERMINAL_SCHEMA_V33:
         return organization_task_fileset_delta.verify_public(sys.modules[__name__], environment, reader, clock=clock)
+    if isinstance(result, dict) and result.get('schema') == automatic.TERMINAL_SCHEMA:
+        return automatic.verify_public(sys.modules[__name__], result, check, environment, reader, clock=clock)
     fields = {'schema', 'name', 'artifact', 'quality_sha256', 'repository', 'repository_id', 'candidate_sha',
               'candidate_tree', 'receipt_sha256', 'check_run_id', 'admission_id', 'invocation', 'attempt_id',
               'expires_at', 'consumer_run', 'terminal_run', 'hosted'}
@@ -1396,6 +1409,15 @@ def main():
     # Quality reads use the protected consumer checkout; preflight reads only
     # public PR metadata on the hosted workflow checkout, without admission.
     # Publication is available solely through the trusted host's injected object.
+    if sys.argv[1:] in (['automatic-evidence'], ['automatic-final']):
+        state = sys.argv[1].removeprefix('automatic-')
+        try:
+            result = automatic.verify_dispatch(sys.modules[__name__], os.environ, state, clock=time.time)
+        except (ValueError, KeyError, TypeError, OSError, EOFError, automatic.zipfile.BadZipFile) as error:
+            automatic.report_rejection(state, _reader_stage, error)
+            raise SystemExit(1)
+        print(json.dumps(result, sort_keys=True))
+        return
     require(sys.argv[1:] in ([], ['ci'], ['premerge'], ['terminal'], ['public-terminal'],
                            ['reuse-consumer'], ['reuse-terminal'], ['delta-consumer'], ['delta-terminal'],
                            ['static-delta-consumer'], ['static-delta-terminal'], ['usage-delta-consumer'], ['usage-delta-terminal'],

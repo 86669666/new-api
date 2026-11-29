@@ -1,8 +1,11 @@
 """Offline policy boundaries for PR 262. No publication, private reads or execution."""
 import copy
+from hashlib import sha256
+import io
 import time
 import unittest
 from unittest.mock import Mock, patch
+import zipfile
 
 import quality_results as policy
 
@@ -83,6 +86,129 @@ class DeltaPolicyTests(unittest.TestCase):
                           {'candidate_tree':self.d.OLD_TREE},{'quality_sha256':'e'*64},{'hosted':policy.REUSE_HOSTED}):
                 with self.subTest(delta=delta), self.assertRaises(ValueError):
                     signed_readback(dict(request,**delta))
+
+
+class AutomaticReleaseTests(unittest.TestCase):
+    control = 'a' * 40
+    ref = 'refs/heads/codex/formal-quality-auto-v1'
+    opened = 10000
+
+    @staticmethod
+    def stamp(epoch):
+        return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(epoch))
+
+    def setUp(self):
+        self.auto = policy.automatic
+        self.shadow = self.auto.load_admission(policy)
+        anchor = self.shadow['anchor']
+        self.subject = {
+            'pull_number': anchor['pull_number'] + 1,
+            'base_sha': anchor['merge_sha'],
+            'candidate_sha': 'e' * 40,
+            'candidate_tree': 'f' * 40,
+            'premerge_sha': 'd' * 40,
+            'changed_files': 2,
+        }
+        self.hosted = dict(anchor['hosted'], run_id=anchor['hosted']['run_id'] + 1)
+        self.review = {'authority': 'Independent reviewer', 'source': 'review-receipt-42',
+                       'scope': 'German artifact delivery'}
+        evidence_bytes = b'explicit regression evidence'
+        decision = dict(self.review, verdict='ACCEPT_SCOPED', subject=self.subject, hosted=self.hosted,
+                        baseline_proof_sha256=anchor['proof_sha256'],
+                        members={'result.log': sha256(evidence_bytes).hexdigest()})
+        raw_decision = policy.consumer.canonical(decision)
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, 'w') as archive:
+            archive.writestr('review.json', raw_decision)
+            archive.writestr('result.log', evidence_bytes)
+        self.package = stream.getvalue()
+        self.admission = dict(self.shadow, mode='release', subject=self.subject, hosted=self.hosted,
+                              archive=dict(commit='c'*40, path='preparation/approved.zip',
+                                           bytes=len(self.package), sha256=sha256(self.package).hexdigest()),
+                              review=dict(self.review, sha256=sha256(raw_decision).hexdigest()),
+                              not_before=9900, expires_at=12200, nonce='b'*32)
+        self.reader = Mock()
+        trigger = {'id': policy.consumer.evidence.TRIGGER_ID}
+        self.run = dict(id=500, run_attempt=1, workflow_id=policy.FORMAL_WORKFLOW_ID,
+                        path=policy.consumer.evidence.WORKFLOW_PATH, event='workflow_dispatch',
+                        head_branch=self.ref.removeprefix('refs/heads/'), head_sha=self.control,
+                        repository={'id':1423238398, 'full_name':policy.REPOSITORY},
+                        head_repository={'id':1423238398}, actor=trigger, triggering_actor=trigger,
+                        status='completed', conclusion='success', created_at=self.stamp(self.opened),
+                        updated_at=self.stamp(10010), display_title=self.auto.run_title(policy, self.admission, self.control))
+        self.jobs = [dict(id=index, run_id=500, run_attempt=1, name=job[0], head_sha=self.control,
+                          status='completed', conclusion='success', started_at=self.stamp(10000+index*2),
+                          completed_at=self.stamp(10000+index*2+1),
+                          steps=[{'name':job[1], 'status':'completed', 'conclusion':'success'}])
+                     for index,job in enumerate((self.auto.EVIDENCE_JOB,self.auto.FINAL_JOB), start=1)]
+        self.reader.latest_run.return_value = self.run
+        self.reader.jobs.return_value = self.jobs
+
+    def test_verified_machine_jobs_require_exact_first_attempt_and_dependency(self):
+        def verify(now=10010):
+            return self.auto.verify_run(policy, self.reader, self.admission, 500, self.control, self.ref,
+                                        now, state='completed')
+        self.assertEqual((10000,10010), verify())
+        self.reader.approvals.assert_not_called()
+        for row, change in ((self.run, {'run_attempt': 2}), (self.run, {'actor': {'id': 1}}),
+                            (self.run, {'display_title': 'different admission'}),
+                            (self.jobs[0], {'conclusion': 'failure'}),
+                            (self.jobs[1], {'started_at': self.stamp(10001)}),
+                            (self.jobs[1], {'id': self.jobs[0]['id']})):
+            with self.subTest(change=change), patch.dict(row, change), self.assertRaises(ValueError):
+                verify()
+        with self.assertRaises(ValueError):
+            verify(11801)
+        with self.assertRaises(ValueError):
+            self.auto.verify_run(policy, self.reader, self.admission, 500, self.control,
+                                 self.ref[:-1]+'2', 10010, state='completed')
+
+    def test_shadow_never_enters_publisher(self):
+        self.auto.validate_admission(policy, self.shadow, release=False)
+        fetch = Mock()
+        with self.assertRaises((KeyError, ValueError)):
+            self.auto.verify_for_signing(policy, self.reader, fetch, 500, self.control, self.ref, clock=lambda:10010)
+        fetch.assert_not_called()
+        self.reader.latest_run.assert_not_called()
+
+    def test_package_and_signature_bind_the_enrolled_decision(self):
+        self.auto.validate_admission(policy, self.admission, release=True)
+        self.auto.verify_private(policy, self.admission, lambda _: self.package)
+        with self.assertRaises(ValueError):
+            self.auto.verify_private(policy, self.admission, lambda _: self.package[:-1])
+        with self.assertRaises(ValueError):
+            self.auto.verify_private(policy, dict(self.admission, subject=dict(self.subject, candidate_sha='8'*40)),
+                                     lambda _: self.package)
+        request = self.auto.result(policy, self.admission, 500, self.control, self.ref, self.opened)
+        policy.validate_timed_artifact(request, 10010)
+        self.assertEqual(1800, request['expires_at'] - request['artifact']['identity']['release_not_before'])
+        with self.assertRaises(ValueError):
+            self.auto.validate_result(policy, self.auto.result(policy, self.admission, 500, self.control,
+                                                              self.ref, 10401), 10402)
+        with self.assertRaises(ValueError):
+            policy.validate_timed_artifact(dict(request, candidate_sha='8'*40), 10010)
+
+    def test_current_subject_rejects_an_already_merged_candidate_or_drift(self):
+        repo = {'id':1423238398, 'full_name':policy.REPOSITORY}
+        pr = dict(number=self.subject['pull_number'], state='open', merged=False, draft=False,
+                  changed_files=self.subject['changed_files'],
+                  head={'repo':repo, 'sha':self.subject['candidate_sha']},
+                  base={'repo':repo, 'sha':self.subject['base_sha'], 'ref':'main'})
+        self.reader.repository.return_value = repo
+        self.reader.pull.return_value = pr
+        commit = lambda sha, parents: {'sha':sha, 'tree':{'sha':self.subject['candidate_tree']},
+                                       'parents':[{'sha':parent} for parent in parents]}
+        self.reader.commit.side_effect = {
+            self.subject['candidate_sha']:commit(self.subject['candidate_sha'], [self.subject['base_sha']]),
+            self.subject['premerge_sha']:commit(self.subject['premerge_sha'],
+                                                [self.subject['base_sha'],self.subject['candidate_sha']]),
+        }.__getitem__
+        with patch.object(policy, 'verify_hosted_jobs') as check:
+            self.auto.verify_subject(policy, self.reader, self.admission)
+            check.assert_called_once()
+            for change in ({'merged':True}, {'draft':True}, {'head':dict(pr['head'],sha='8'*40)}):
+                with self.subTest(change=change), patch.dict(pr, change), self.assertRaises(ValueError):
+                    self.auto.verify_subject(policy, self.reader, self.admission)
 
 
 if __name__ == '__main__':

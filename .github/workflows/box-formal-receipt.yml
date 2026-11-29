@@ -1,5 +1,5 @@
 name: Box formal receipt consumer
-run-name: ${{ inputs.mode == 'terminal' && format('Formal terminal {0}', inputs.intent) || inputs.mode == 'consumer' && github.ref == 'refs/heads/codex/formal-quality-r34' && format('Formal delta {0}', inputs.intent) || 'Box formal receipt consumer' }}
+run-name: ${{ startsWith(github.ref, 'refs/heads/codex/formal-quality-auto-v') && (inputs.mode == 'consumer' && format('Formal automatic release {0}', inputs.intent) || inputs.mode == 'preflight' && format('Formal automatic shadow {0}', inputs.intent)) || inputs.mode == 'terminal' && format('Formal terminal {0}', inputs.intent) || inputs.mode == 'consumer' && github.ref == 'refs/heads/codex/formal-quality-r34' && format('Formal delta {0}', inputs.intent) || 'Box formal receipt consumer' }}
 on:
   workflow_dispatch:
     inputs:
@@ -122,3 +122,73 @@ jobs:
           BOX_FORMAL_EVIDENCE_TOKEN: ${{ secrets.BOX_FORMAL_EVIDENCE_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 -I -B scripts/ci/quality_results.py organization-task-fileset-delta-terminal
+  automatic-evidence:
+    name: Verify automated private evidence
+    if: startsWith(github.ref, 'refs/heads/codex/formal-quality-auto-v') && (inputs.mode == 'consumer' || inputs.mode == 'preflight')
+    runs-on: ubuntu-latest
+    environment: box-formal-consumer-v2
+    outputs:
+      control: ${{ steps.pin.outputs.control }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+      actions: read
+    steps:
+      - name: Require trusted App and fixed control revision
+        id: pin
+        env:
+          CONTROL_SHA: ${{ vars.BOX_AUTOMATIC_CONTROL_SHA }}
+          INTENT: ${{ inputs.intent }}
+        run: |
+          [[ "$CONTROL_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$INTENT" =~ ^[0-9a-f]{64}$ ]]
+          test "$GITHUB_WORKFLOW_SHA" = "$CONTROL_SHA"
+          test "$GITHUB_SHA" = "$CONTROL_SHA"
+          test "$GITHUB_ACTOR_ID" = 358061300
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          echo "control=$CONTROL_SHA" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          repository: 86669666/new-api
+          ref: ${{ vars.BOX_AUTOMATIC_CONTROL_SHA }}
+          persist-credentials: false
+      - name: Verify admitted private evidence
+        env:
+          BOX_AUTOMATIC_CONTROL_SHA: ${{ vars.BOX_AUTOMATIC_CONTROL_SHA }}
+          BOX_AUTOMATIC_INTENT: ${{ inputs.intent }}
+          BOX_FORMAL_EVIDENCE_TOKEN: ${{ secrets.BOX_FORMAL_EVIDENCE_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I -B scripts/ci/quality_results.py automatic-evidence
+  automatic-final:
+    name: Verify automated release subject
+    needs: automatic-evidence
+    if: startsWith(github.ref, 'refs/heads/codex/formal-quality-auto-v') && (inputs.mode == 'consumer' || inputs.mode == 'preflight')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+      actions: read
+    steps:
+      - name: Require trusted App and fixed control revision
+        env:
+          CONTROL_SHA: ${{ needs.automatic-evidence.outputs.control }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          [[ "$CONTROL_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$WORKFLOW_SHA" = "$CONTROL_SHA"
+          test "$GITHUB_SHA" = "$CONTROL_SHA"
+          test "$GITHUB_ACTOR_ID" = 358061300
+          test "$GITHUB_RUN_ATTEMPT" = 1
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          repository: 86669666/new-api
+          ref: ${{ needs.automatic-evidence.outputs.control }}
+          persist-credentials: false
+      - name: Verify admitted hosted and subject evidence
+        env:
+          BOX_AUTOMATIC_CONTROL_SHA: ${{ needs.automatic-evidence.outputs.control }}
+          BOX_AUTOMATIC_INTENT: ${{ inputs.intent }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I -B scripts/ci/quality_results.py automatic-final

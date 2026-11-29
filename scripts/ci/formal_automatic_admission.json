@@ -1,0 +1,21 @@
+{
+  "schema": "box-formal-automation/v1",
+  "mode": "shadow",
+  "control_ref": "refs/heads/codex/formal-quality-auto-v1",
+  "anchor": {
+    "pull_number": 283,
+    "base_sha": "49a498ebb5ddf72e8f5ca200b261876baf99d845",
+    "candidate_sha": "60a959d6af4e89cd158460340e19c75eada39406",
+    "candidate_tree": "fbfbd9b0a7affc1416c7109a0532669ab265f1cf",
+    "merge_sha": "b48139bf988c337a8b4a1965a275370d569db7be",
+    "check_id": 141416916969,
+    "proof_sha256": "b69c4d82583f4ad4c5d7a285c41c59fb3ef13bdccd4728faeeb960abca3ace97",
+    "hosted": {
+      "run_id": 46279998151,
+      "attempt": 1,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "native_attempt": 2,
+    "native_job": 141417446111
+  }
+}
