@@ -12,7 +12,7 @@ HEAD = '60a959d6af4e89cd158460340e19c75eada39406'
 TREE = 'fbfbd9b0a7affc1416c7109a0532669ab265f1cf'
 BASE = '49a498ebb5ddf72e8f5ca200b261876baf99d845'
 BRANCH = 'codex/issue8-large-multi-artifacts'
-CONTROL_REF = 'refs/heads/codex/formal-quality-r33'
+CONTROL_REF = 'refs/heads/codex/formal-quality-r34'
 REFERENCE_SCHEMA = 'box-formal-organization-task-fileset-delta-ref/v33'
 TERMINAL_SCHEMA = 'box-quality-terminal/v33'
 SCOPE = 'organization-task-fileset'
@@ -191,14 +191,28 @@ def result(reference, terminal_run, proof):
 
 
 def verify(policy, reference, reader, fetch, terminal_run, now, *, active=False, staged_at=None):
+    policy.reader_stage('fileset_admission')
     validate_reference(reference, now)
     policy.require(callable(fetch) and (active or terminal_run is not None), 'both reviewed organization task file set jobs required')
+    policy.reader_stage('fileset_approvals')
     done = verify_approvals(policy, reader, reference, terminal_run, now, active=active)
     if staged_at is not None:
         policy.require(done is not None and done <= staged_at <= now, 'organization task file set result staged before terminal completion')
-    proof = historical_baseline(policy, reader, fetch)
-    validate_package(policy, fetch(ARCHIVE['commit']))
+    def fetch_historical_archive(commit):
+        policy.reader_stage('fileset_historical_archive_fetch')
+        raw = fetch(commit)
+        policy.reader_stage('fileset_history')
+        return raw
+
+    policy.reader_stage('fileset_history')
+    proof = historical_baseline(policy, reader, fetch_historical_archive)
+    policy.reader_stage('fileset_candidate_archive_fetch')
+    raw = fetch(ARCHIVE['commit'])
+    policy.reader_stage('fileset_candidate_archive_validate')
+    validate_package(policy, raw)
+    policy.reader_stage('fileset_current_subject')
     current_subject(policy, reader, reference['identity'])
+    policy.reader_stage('fileset_result')
     request = result(reference, terminal_run, proof)
     if terminal_run is None:
         request['schema'] = 'box-quality-organization-task-fileset-consumer/v33'
@@ -235,6 +249,7 @@ def private_fetch(policy, token):
 
 
 def verify_dispatch(policy, environment, *, terminal, clock):
+    policy.reader_stage('fileset_dispatch_context')
     evidence = policy.consumer.evidence
     trusted = environment['BOX_FORMAL_CONSUMER_SHA']
     policy.require(environment['GITHUB_EVENT_NAME'] == 'workflow_dispatch' and environment['GITHUB_REF'] == CONTROL_REF and
@@ -255,6 +270,7 @@ def verify_dispatch(policy, environment, *, terminal, clock):
     policy.require(token and token != environment['GITHUB_TOKEN'], 'dedicated private evidence reader required')
     checked = verify(policy, reference, policy.GitHubReader(environment['GITHUB_TOKEN']), private_fetch(policy, token),
                      run if terminal else None, int(clock()), active=True)
+    policy.reader_stage('fileset_final_window')
     validate_reference(reference, int(clock()))
     return checked
 

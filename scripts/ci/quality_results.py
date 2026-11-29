@@ -718,6 +718,25 @@ def report_reader_rejection(error):
           file=sys.stderr, flush=True)
 
 
+def report_fileset_dispatch_rejection(error):
+    if (os.environ.get('GITHUB_REPOSITORY') != REPOSITORY or
+            os.environ.get('GITHUB_EVENT_NAME') != 'workflow_dispatch' or
+            os.environ.get('GITHUB_REF') != organization_task_fileset_delta.CONTROL_REF):
+        return
+    diagnostic = {'stage': _reader_stage, 'kind': 'verification'}
+    if isinstance(error, HTTPError):
+        diagnostic.update(kind='http', http_status=error.code)
+        for header, key in (('X-RateLimit-Remaining', 'rate_remaining'),
+                            ('X-RateLimit-Reset', 'rate_reset'), ('Retry-After', 'retry_after')):
+            value = error.headers.get(header, '')
+            if re.fullmatch('[0-9]{1,12}', value):
+                diagnostic[key] = int(value)
+    elif isinstance(error, OSError):
+        diagnostic['kind'] = 'transport'
+    print('FORMAL_FILESET_DIAGNOSTIC ' + json.dumps(diagnostic, sort_keys=True),
+          file=sys.stderr, flush=True)
+
+
 def verify_public_terminal(environment, reader, *, clock=time.time):
     """Verify the App result from the native PR gate using public metadata only."""
     event = ci_premerge_event(environment)
@@ -1540,4 +1559,6 @@ if __name__ == '__main__':
     except Exception as error:
         if sys.argv[1:] == ['public-terminal']:
             report_reader_rejection(error)
+        elif sys.argv[1:] in (['organization-task-fileset-delta-consumer'], ['organization-task-fileset-delta-terminal']):
+            report_fileset_dispatch_rejection(error)
         raise SystemExit('Quality evidence rejected; no publication authorization granted.')
