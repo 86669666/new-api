@@ -6,6 +6,7 @@ import (
 	"github.com/QuantumNous/new-api/controller"
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/authz"
 
 	// Import oauth package to register providers via init()
@@ -16,6 +17,10 @@ import (
 )
 
 func SetApiRouter(router *gin.Engine) {
+	setApiRouter(router, nil)
+}
+
+func setApiRouter(router *gin.Engine, taskPolicy *service.OrganizationTaskPolicy) {
 	events := router.Group("/api", middleware.RouteTag("api"), middleware.ClientEventsBoundary())
 	events.POST("/events", controller.ReceiveClientEvents)
 	events.POST("/events/", controller.ReceiveClientEvents)
@@ -44,6 +49,10 @@ func SetApiRouter(router *gin.Engine) {
 		apiRouter.GET("/platform/organizations/:org_id/wallet", middleware.UserAuth(), controller.OrganizationWalletReadHandler(true))
 		apiRouter.POST("/platform/organizations/:org_id/wallet/credits", middleware.UserAuth(), controller.OrganizationLifecycleHandler("wallet_credit"))
 		apiRouter.POST("/platform/organizations/:org_id/wallet/credits/:credit_id/reverse", middleware.UserAuth(), controller.OrganizationLifecycleHandler("wallet_reverse"))
+		if taskPolicy != nil {
+			apiRouter.POST("/organizations/:org_id/tasks", middleware.DisableCache(), middleware.UserAuth(),
+				middleware.UserCriticalRateLimit("organization-task-submit"), controller.OrganizationWalletTaskHandler(*taskPolicy))
+		}
 		apiRouter.GET("/organizations/:org_id/tasks/batch", middleware.UserAuth(), controller.GetOrganizationTaskBatch)
 		apiRouter.GET("/organizations/:org_id/tasks/export", middleware.UserAuth(), controller.ExportOrganizationTaskBatch)
 		apiRouter.GET("/organizations/:org_id/tasks/:task_row_id", middleware.UserAuth(), controller.OrganizationTaskReadHandler("detail"))

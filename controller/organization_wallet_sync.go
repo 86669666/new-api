@@ -37,8 +37,7 @@ func OrganizationWalletSyncHandler(policy service.OrganizationWalletSyncPolicy) 
 	}
 }
 
-// OrganizationWalletTaskHandler is mounted only by an isolated application
-// with a fixed organization execution policy.
+// OrganizationWalletTaskHandler serves a fixed organization execution policy.
 func OrganizationWalletTaskHandler(policy service.OrganizationTaskPolicy) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		identity, orgID, input, err := organizationWalletConsumptionRequest(c)

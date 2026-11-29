@@ -145,6 +145,19 @@ func organizationTaskWorkQuery(ctx context.Context, orgID int64, actorID int, po
 		orgID, actorID, OrganizationTaskBillingProtocol, state, policyHash)
 }
 
+// HasOrganizationTaskWork selects only work the configured worker can advance.
+func HasOrganizationTaskWork(ctx context.Context, orgID int64, actorID int, policyHash string) (bool, error) {
+	var ids []int64
+	expiredAt := organizationNow().Add(-organizationTaskIntentAge).Unix()
+	err := DB.WithContext(ctx).Model(&Task{}).
+		Where("organization_id = ? AND user_id = ? AND billing_protocol = ? AND billing_progress = ?",
+			orgID, actorID, OrganizationTaskBillingProtocol, policyHash).
+		Where("(billing_state = ? OR (billing_state = ? AND submit_time > 0 AND submit_time <= ?))",
+			TaskBillingReady, TaskBillingIntent, expiredAt).
+		Limit(1).Pluck("id", &ids).Error
+	return len(ids) != 0, err
+}
+
 func OrganizationTaskPollHighWater(ctx context.Context, orgID int64, actorID int, policyHash string) (int64, error) {
 	var id int64
 	err := organizationTaskWorkQuery(ctx, orgID, actorID, policyHash, TaskBillingReady).Select("COALESCE(MAX(id), 0)").Scan(&id).Error

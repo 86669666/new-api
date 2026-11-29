@@ -14,6 +14,10 @@ import (
 )
 
 func SetRouter(router *gin.Engine, assets WebAssets) {
+	SetRouterWithOrganizationTasks(router, assets, nil)
+}
+
+func SetRouterWithOrganizationTasks(router *gin.Engine, assets WebAssets, taskPolicy *service.OrganizationTaskPolicy) {
 	frontendBaseUrl := os.Getenv("FRONTEND_BASE_URL")
 	if common.IsMasterNode && frontendBaseUrl != "" {
 		frontendBaseUrl = ""
@@ -65,7 +69,7 @@ func SetRouter(router *gin.Engine, assets WebAssets) {
 	router.Use(middleware.OAuthUsageBoundary)
 	router.Use(middleware.OAuthTokensBoundary)
 	router.Use(middleware.OrganizationSelectionBoundary())
-	SetApiRouter(router)
+	setApiRouter(router, taskPolicy)
 	SetOAuthResourceRouter(router, service.CurrentOAuthUserInfoResource())
 	SetOAuthProviderRouter(router, service.CurrentOAuthProviderBridge())
 	SetDashboardRouter(router)

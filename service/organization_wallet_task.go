@@ -13,8 +13,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 )
 
-// OrganizationTaskPolicy pins one server-owned adapter and payer. The isolated
-// runner supplies it explicitly; runtime production routes do not discover it.
+// OrganizationTaskPolicy pins one server-owned adapter and payer.
 type OrganizationTaskPolicy struct {
 	OrganizationID int64
 	ActorUserID    int
@@ -127,6 +126,9 @@ func PollOrganizationWalletTasks(ctx context.Context, policy OrganizationTaskPol
 			break
 		}
 		for _, task := range tasks {
+			if err := ctx.Err(); err != nil {
+				return errors.Join(result, err)
+			}
 			if err := pollOrganizationWalletTask(ctx, policy, task); err != nil {
 				result = errors.Join(result, err)
 			}
