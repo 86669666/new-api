@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -962,4 +963,268 @@ func TestOrganizationWalletTaskFileSet(t *testing.T) {
 		status, _, _ := f.request(t, "GET", base, "member", "", nil)
 		assert.Equal(t, 404, status)
 	})
+}
+
+// A caller-owned test binary drives the real application bootstrap against its
+// temporary database. The fake adapter and both masters share one network
+// namespace; no application, credentials, or database are supplied from outside.
+func TestOrganizationTaskRuntimeWiring(t *testing.T) {
+	binary := os.Getenv("NEWAPI_ORGANIZATION_TASK_APP_BINARY")
+	if binary == "" {
+		t.Skip("requires the isolated candidate application binary")
+	}
+	require.Equal(t, "isolated-ci", os.Getenv("NEWAPI_TEST_PROFILE"))
+	require.True(t, filepath.IsAbs(binary))
+	require.FileExists(t, binary)
+
+	f := newOrganizationHTTPFixture(t)
+	actor := f.users["member"]
+	require.NoError(t, f.db.AutoMigrate(&model.OrganizationCharge{}))
+	require.NoError(t, f.db.Create(&model.OrganizationWallet{OrganizationID: f.orgA, Balance: 250}).Error)
+	require.NoError(t, f.db.Create(&model.OrganizationWallet{OrganizationID: f.orgB, Balance: 80}).Error)
+	require.NoError(t, f.db.Model(&model.User{}).Where("id = ?", actor.Id).UpdateColumn("quota", 123).Error)
+
+	const namespace = "issue8-persistent-loopback-fixture"
+	const trustedOrigin = "https://issue8.test.invalid"
+	token, err := common.GenerateRandomCharsKey(48)
+	require.NoError(t, err)
+	var subjects sync.Map
+	var sends, polls, pollMode, concurrent, maxConcurrent atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		var envelope struct {
+			Namespace string
+			Input     common.RawMessage
+		}
+		if req.Method != http.MethodPost || req.Header.Get("Authorization") != "Bearer "+token ||
+			common.DecodeJson(io.LimitReader(req.Body, 8192), &envelope) != nil || envelope.Namespace != namespace {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		handle := func(id int64) string { return "task-" + strconv.FormatInt(id, 10) }
+		observedNamespace := namespace
+		var reply any
+		switch req.URL.Path {
+		case "/submit":
+			var input service.OrganizationWalletSyncDispatch
+			if common.Unmarshal(envelope.Input, &input) != nil || input.ChargeID <= 0 ||
+				input.Model != "synthetic-async" || input.MaxUnits != 6 {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			sends.Add(1)
+			subjects.Store(input.ChargeID, input.Text)
+			if input.Text == "lost acknowledgement" {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			reply = service.OrganizationTaskAcceptance{ChargeID: input.ChargeID, UpstreamID: handle(input.ChargeID)}
+		case "/poll":
+			defer concurrent.Add(-1)
+			for active := concurrent.Add(1); ; {
+				old := maxConcurrent.Load()
+				if active <= old || maxConcurrent.CompareAndSwap(old, active) {
+					break
+				}
+			}
+			var input service.OrganizationTaskQuery
+			if common.Unmarshal(envelope.Input, &input) != nil || input.UpstreamID != handle(input.ChargeID) {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			text, ok := subjects.Load(input.ChargeID)
+			if !ok || text == "lost acknowledgement" {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			polls.Add(1)
+			out := service.OrganizationTaskOutcome{ChargeID: input.ChargeID, UpstreamID: input.UpstreamID}
+			switch pollMode.Load() {
+			case 1:
+				if text == "release" {
+					// The case-aliased refund flag is ambiguous. It must
+					// not release the reservation before a valid receipt.
+					_, _ = fmt.Fprintf(w, `{"namespace":%q,"result":{"ChargeID":%d,"UpstreamID":%q,"Terminal":true,"NoCharge":false,"nocharge":true}}`,
+						namespace, input.ChargeID, input.UpstreamID)
+					return
+				}
+				observedNamespace = "different-adapter-namespace"
+			case 2:
+				out.Terminal = true
+				if text == "release" {
+					out.NoCharge = true
+				} else {
+					units := int64(4)
+					out.Units = &units
+					out.Artifacts = [][]byte{[]byte("first"), []byte("second")}
+				}
+			}
+			reply = out
+		default:
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		raw, err := common.Marshal(map[string]any{"namespace": observedNamespace, "result": reply})
+		if err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		_, _ = w.Write(raw)
+	}))
+	t.Cleanup(upstream.Close)
+
+	policy, err := common.Marshal(map[string]any{
+		"organization_id": f.orgA, "actor_user_id": actor.Id, "endpoint": upstream.URL, "namespace": namespace,
+		"model": "synthetic-async", "max_units": 6, "quota_per_unit": 10, "timeout_seconds": 4, "artifact_sets": true,
+	})
+	require.NoError(t, err)
+	runtime, err := service.NewOrganizationTaskRuntime("drain", string(policy), token)
+	require.NoError(t, err)
+	require.Nil(t, runtime.SubmissionPolicy())
+	other, err := service.NewOrganizationTaskRuntime("drain", strings.ReplaceAll(string(policy), namespace, namespace+"-other"), token)
+	require.NoError(t, err)
+	require.NotEqual(t, runtime.Type(), other.Type())
+	_, err = service.NewOrganizationTaskRuntime("drain", strings.ReplaceAll(string(policy), upstream.URL, "https://issue8.test.invalid"), token)
+	require.Error(t, err)
+
+	client := &http.Client{Timeout: 4 * time.Second}
+	start := func(name, mode string) (string, func()) {
+		t.Helper()
+		socket, err := net.Listen("tcp4", "127.0.0.1:0")
+		require.NoError(t, err)
+		base := "http://" + socket.Addr().String()
+		port := strconv.Itoa(socket.Addr().(*net.TCPAddr).Port)
+		require.NoError(t, socket.Close())
+
+		cmd := exec.Command(binary)
+		cmd.Dir = t.TempDir()
+		cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "HOME=" + cmd.Dir,
+			"PORT=" + port, "NODE_TYPE=master", "NODE_NAME=" + name,
+			"SESSION_SECRET=" + common.SessionSecret, "SESSION_COOKIE_SECURE=true", "SESSION_COOKIE_TRUSTED_URL=" + trustedOrigin,
+			"CHANNEL_UPSTREAM_MODEL_UPDATE_TASK_ENABLED=false", "UPDATE_TASK=false", "TASK_PLUGIN_ENABLED=false",
+			"ORGANIZATION_TASK_MODE=" + mode, "ORGANIZATION_TASK_POLICY=" + string(policy), "ORGANIZATION_TASK_ADAPTER_TOKEN=" + token}
+		if f.mainKind == "sqlite" {
+			cmd.Env = append(cmd.Env, "SQLITE_PATH="+f.mainDSN+"?_pragma=busy_timeout(5000)")
+		} else {
+			cmd.Env = append(cmd.Env, "SQL_DSN="+f.mainDSN)
+		}
+		logFile, err := os.OpenFile(filepath.Join(cmd.Dir, "app.log"), os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
+		require.NoError(t, err)
+		cmd.Stdout, cmd.Stderr = logFile, logFile
+		require.NoError(t, cmd.Start())
+		require.NoError(t, logFile.Close())
+		stop := sync.OnceFunc(func() {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+		})
+		t.Cleanup(stop)
+		require.Eventually(t, func() bool {
+			resp, err := client.Get(base + "/api/status")
+			if err != nil {
+				return false
+			}
+			defer resp.Body.Close()
+			return resp.StatusCode == http.StatusOK
+		}, 30*time.Second, 100*time.Millisecond, "normal application boot for %s", name)
+		return base, stop
+	}
+
+	path := fmt.Sprintf("/api/organizations/%d/tasks", f.orgA)
+	payload := func(key int, input string) []byte {
+		raw, err := common.Marshal(map[string]string{
+			"request_id": fmt.Sprintf("92000000-0000-4000-8000-%012d", key), "text": input,
+		})
+		require.NoError(t, err)
+		return raw
+	}
+	request := func(base, method, route, user, origin string, body []byte) (int, []byte) {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), method, base+route, bytes.NewReader(body))
+		require.NoError(t, err)
+		req.Header.Set("Authorization", "Bearer "+f.bearer[user])
+		req.Header.Set("Origin", origin)
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := client.Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		response, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		require.NoError(t, err)
+		return resp.StatusCode, response
+	}
+	post := func(base, user, origin string, key int, input string) (int, []byte) {
+		return request(base, http.MethodPost, path, user, origin, payload(key, input))
+	}
+	wallet := func(org int64) model.OrganizationWallet {
+		t.Helper()
+		var w model.OrganizationWallet
+		require.NoError(t, f.db.Where("organization_id = ?", org).First(&w).Error)
+		return w
+	}
+	root, stopOff := start("issue8-off", "off")
+	code, _ := post(root, "member", trustedOrigin, 1, "settle")
+	require.Equal(t, http.StatusNotFound, code)
+	assert.Zero(t, sends.Load())
+	stopOff()
+
+	a, stopA := start("issue8-submit", "submit")
+	code, _ = post(a, "member", "https://untrusted.test.invalid", 1, "settle")
+	require.Equal(t, http.StatusForbidden, code)
+	code, _ = post(a, "foreign", trustedOrigin, 1, "settle")
+	require.Equal(t, http.StatusForbidden, code)
+	code, first := post(a, "member", trustedOrigin, 1, "settle")
+	require.Equal(t, http.StatusAccepted, code)
+	code, repeat := post(a, "member", trustedOrigin, 1, "settle")
+	require.Equal(t, http.StatusAccepted, code)
+	assert.JSONEq(t, string(first), string(repeat))
+	code, _ = post(a, "member", trustedOrigin, 2, "release")
+	require.Equal(t, http.StatusAccepted, code)
+	code, _ = post(a, "member", trustedOrigin, 3, "lost acknowledgement")
+	require.Equal(t, http.StatusBadGateway, code)
+	require.EqualValues(t, 3, sends.Load())
+	assert.EqualValues(t, 180, wallet(f.orgA).Reserved)
+
+	b, _ := start("issue8-drain", "drain")
+	code, _ = post(b, "member", trustedOrigin, 4, "settle")
+	require.Equal(t, http.StatusNotFound, code)
+	pollMode.Store(1)
+	require.Eventually(t, func() bool {
+		var count int64
+		err := f.db.Model(&model.SystemTask{}).Where("type = ? AND status = ?", runtime.Type(), model.SystemTaskStatusFailed).Count(&count).Error
+		return err == nil && count > 0
+	}, 36*time.Second, 200*time.Millisecond, "bad namespace and ambiguous refund receipt must fail their leased pass")
+	assert.EqualValues(t, 180, wallet(f.orgA).Reserved)
+	stopA()
+	require.NoError(t, f.db.Model(&model.OrganizationMember{}).Where("organization_id = ? AND user_id = ?", f.orgA, actor.Id).
+		UpdateColumn("removed_at", time.Now().Unix()).Error)
+	pollMode.Store(2)
+
+	require.Eventually(t, func() bool {
+		var w model.OrganizationWallet
+		err := f.db.Where("organization_id = ?", f.orgA).First(&w).Error
+		return err == nil && w.Balance == 210 && w.Reserved == 60
+	}, 65*time.Second, 250*time.Millisecond, "drain master must settle and release the original wallet")
+	require.Positive(t, polls.Load())
+	assert.EqualValues(t, 1, maxConcurrent.Load())
+	assert.EqualValues(t, 3, sends.Load())
+	assert.EqualValues(t, 80, wallet(f.orgB).Balance)
+	assert.Zero(t, wallet(f.orgB).Reserved)
+	var personal model.User
+	require.NoError(t, f.db.First(&personal, actor.Id).Error)
+	assert.EqualValues(t, 123, personal.Quota)
+	var data struct {
+		Data struct {
+			Row string `json:"task_row_id"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(first, &data))
+	require.NotEmpty(t, data.Data.Row)
+	code, raw := request(b, http.MethodGet, path+"/"+data.Data.Row+"/artifacts", "owner", trustedOrigin, nil)
+	require.Equal(t, http.StatusOK, code)
+	assert.Contains(t, string(raw), "result-1")
+	assert.Contains(t, string(raw), "result-2")
+	for i, want := range []string{"first", "second"} {
+		code, raw := request(b, http.MethodGet, path+"/"+data.Data.Row+"/artifacts/result-"+strconv.Itoa(i+1)+"/content", "owner", trustedOrigin, nil)
+		require.Equal(t, http.StatusOK, code)
+		assert.Equal(t, want, string(raw))
+	}
+	t.Log("normal binary: off, guarded submit, durable drain takeover and original wallet settled")
 }

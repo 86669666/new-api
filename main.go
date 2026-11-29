@@ -68,6 +68,13 @@ func main() {
 		return
 	}
 
+	taskRuntime, err := service.NewOrganizationTaskRuntime(os.Getenv("ORGANIZATION_TASK_MODE"),
+		os.Getenv("ORGANIZATION_TASK_POLICY"), os.Getenv("ORGANIZATION_TASK_ADAPTER_TOKEN"))
+	if err != nil || taskRuntime != nil && !common.IsMasterNode {
+		common.FatalLog(common.LogText("organization task runtime requires valid policy on a master node"))
+		return
+	}
+
 	common.SysLog(common.LogText("New API %s started", common.Version))
 	if os.Getenv("GIN_MODE") != "debug" {
 		gin.SetMode(gin.ReleaseMode)
@@ -162,6 +169,9 @@ func main() {
 	// switch are enforced inside the runner and each handler's Enabled().
 	controller.RegisterScheduledSystemTasks()
 	service.RegisterSystemTaskHandler(service.OAuthCleanupHandler{})
+	if taskRuntime != nil {
+		service.RegisterSystemTaskHandler(taskRuntime)
+	}
 	service.StartSystemTaskRunner()
 
 	if os.Getenv("BATCH_UPDATE_ENABLED") == "true" {
@@ -200,10 +210,10 @@ func main() {
 	InjectGoogleAnalytics()
 
 	// 设置路由
-	router.SetRouter(server, router.WebAssets{
+	router.SetRouterWithOrganizationTasks(server, router.WebAssets{
 		BuildFS:   buildFS,
 		IndexPage: indexPage,
-	})
+	}, taskRuntime.SubmissionPolicy())
 	var port = os.Getenv("PORT")
 	if port == "" {
 		port = strconv.Itoa(*common.Port)
