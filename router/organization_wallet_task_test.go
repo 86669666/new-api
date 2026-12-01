@@ -1134,44 +1134,7 @@ func TestOrganizationTaskRuntimeWiring(t *testing.T) {
 
 	client := &http.Client{Timeout: 4 * time.Second}
 	start := func(name, mode string) (string, func()) {
-		t.Helper()
-		socket, err := net.Listen("tcp4", "127.0.0.1:0")
-		require.NoError(t, err)
-		base := "http://" + socket.Addr().String()
-		port := strconv.Itoa(socket.Addr().(*net.TCPAddr).Port)
-		require.NoError(t, socket.Close())
-
-		cmd := exec.Command(binary)
-		cmd.Dir = t.TempDir()
-		cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "HOME=" + cmd.Dir,
-			"PORT=" + port, "NODE_TYPE=master", "NODE_NAME=" + name,
-			"SESSION_SECRET=" + common.SessionSecret, "SESSION_COOKIE_SECURE=true", "SESSION_COOKIE_TRUSTED_URL=" + trustedOrigin,
-			"CHANNEL_UPSTREAM_MODEL_UPDATE_TASK_ENABLED=false", "UPDATE_TASK=false", "TASK_PLUGIN_ENABLED=false",
-			"ORGANIZATION_TASK_MODE=" + mode, "ORGANIZATION_TASK_POLICY=" + string(policy), "ORGANIZATION_TASK_ADAPTER_TOKEN=" + token}
-		if f.mainKind == "sqlite" {
-			cmd.Env = append(cmd.Env, "SQLITE_PATH="+f.mainDSN+"?_pragma=busy_timeout(5000)")
-		} else {
-			cmd.Env = append(cmd.Env, "SQL_DSN="+f.mainDSN)
-		}
-		logFile, err := os.OpenFile(filepath.Join(cmd.Dir, "app.log"), os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
-		require.NoError(t, err)
-		cmd.Stdout, cmd.Stderr = logFile, logFile
-		require.NoError(t, cmd.Start())
-		require.NoError(t, logFile.Close())
-		stop := sync.OnceFunc(func() {
-			_ = cmd.Process.Kill()
-			_ = cmd.Wait()
-		})
-		t.Cleanup(stop)
-		require.Eventually(t, func() bool {
-			resp, err := client.Get(base + "/api/status")
-			if err != nil {
-				return false
-			}
-			defer resp.Body.Close()
-			return resp.StatusCode == http.StatusOK
-		}, 30*time.Second, 100*time.Millisecond, "normal application boot for %s", name)
-		return base, stop
+		return f.startTaskNode(t, binary, name, mode, string(policy), token)
 	}
 
 	path := fmt.Sprintf("/api/organizations/%d/tasks", f.orgA)
@@ -1404,4 +1367,278 @@ func TestOrganizationTaskSettlementHandoff(t *testing.T) {
 	require.NoError(t, b.FinishOrganizationTaskFiles(t.Context(), receipt, 40, files))
 	require.Equal(t, after, read(), "replaying the receipt changed persisted business state")
 	t.Log("two worker processes reached settlement before BeginTx; A refused after lease transfer with no persisted changes; B settled 40 once, one artifact, replay unchanged")
+}
+
+func (f *organizationHTTPFixture) startTaskNode(t *testing.T, binary, name, mode, policy, token string) (string, func()) {
+	t.Helper()
+	socket, err := net.Listen("tcp4", "127.0.0.1:0")
+	require.NoError(t, err)
+	base := "http://" + socket.Addr().String()
+	port := strconv.Itoa(socket.Addr().(*net.TCPAddr).Port)
+	require.NoError(t, socket.Close())
+
+	cmd := exec.Command(binary)
+	cmd.Dir = t.TempDir()
+	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "HOME=" + cmd.Dir,
+		"PORT=" + port, "NODE_TYPE=master", "NODE_NAME=" + name,
+		"SESSION_SECRET=" + common.SessionSecret, "SESSION_COOKIE_SECURE=true", "SESSION_COOKIE_TRUSTED_URL=https://issue8.test.invalid",
+		"CHANNEL_UPSTREAM_MODEL_UPDATE_TASK_ENABLED=false", "UPDATE_TASK=false", "TASK_PLUGIN_ENABLED=false",
+		"ORGANIZATION_TASK_MODE=" + mode, "ORGANIZATION_TASK_POLICY=" + policy, "ORGANIZATION_TASK_ADAPTER_TOKEN=" + token}
+	if f.mainKind == "sqlite" {
+		cmd.Env = append(cmd.Env, "SQLITE_PATH="+f.mainDSN+"?_pragma=busy_timeout(5000)")
+	} else {
+		cmd.Env = append(cmd.Env, "SQL_DSN="+f.mainDSN)
+	}
+	logFile, err := os.OpenFile(filepath.Join(cmd.Dir, "app.log"), os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
+	require.NoError(t, err)
+	cmd.Stdout, cmd.Stderr = logFile, logFile
+	require.NoError(t, cmd.Start())
+	require.NoError(t, logFile.Close())
+	stop := sync.OnceFunc(func() {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+	})
+	t.Cleanup(stop)
+	require.Eventually(t, func() bool {
+		resp, err := f.client.Get(base + "/api/status")
+		if err != nil {
+			return false
+		}
+		defer resp.Body.Close()
+		return resp.StatusCode == http.StatusOK
+	}, 30*time.Second, 100*time.Millisecond, "normal application boot for %s", name)
+	return base, stop
+}
+
+func TestOrganizationTaskReceiptRecovery(t *testing.T) {
+	binary := os.Getenv("NEWAPI_ORGANIZATION_TASK_APP_BINARY")
+	if binary == "" {
+		t.Skip("requires the isolated candidate application binary")
+	}
+	require.Equal(t, "isolated-ci", os.Getenv("NEWAPI_TEST_PROFILE"))
+	f := newOrganizationHTTPFixture(t)
+	require.NoError(t, f.db.AutoMigrate(&model.OrganizationCharge{}, &model.SystemTaskLock{}))
+	require.NoError(t, f.db.Create(&model.OrganizationWallet{OrganizationID: f.orgA, Balance: 500}).Error)
+	token, err := common.GenerateRandomCharsKey(48)
+	require.NoError(t, err)
+	const namespace = "receipt-recovery-fixture"
+	type acceptance struct {
+		service.OrganizationTaskLookupResult
+		Subject string
+	}
+	registry := t.TempDir()
+	var valid atomic.Bool
+	var sends, polls atomic.Int32
+	var invalidQueries sync.Map
+	adapter := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var env struct {
+			Namespace string
+			Input     common.RawMessage
+		}
+		if r.Method != "POST" || r.Header.Get("Authorization") != "Bearer "+token || common.DecodeJson(r.Body, &env) != nil || env.Namespace != namespace {
+			http.Error(w, "bad envelope", 400)
+			return
+		}
+		var q service.OrganizationTaskQuery
+		if common.Unmarshal(env.Input, &q) != nil || q.ChargeID <= 0 {
+			http.Error(w, "bad ref", 400)
+			return
+		}
+		path := filepath.Join(registry, strconv.FormatInt(q.ChargeID, 10))
+		var answer any
+		if r.URL.Path == "/submit" {
+			sends.Add(1)
+			var submission service.OrganizationWalletSyncDispatch
+			if common.Unmarshal(env.Input, &submission) != nil || len(submission.BindingHash) != 64 {
+				http.Error(w, "missing binding", 400)
+				return
+			}
+			record := acceptance{service.OrganizationTaskLookupResult{ChargeID: q.ChargeID, BindingHash: submission.BindingHash, UpstreamID: common.NewRequestId(), Matches: 1}, submission.Text}
+			raw, err := common.Marshal(record)
+			file, openErr := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+			if err != nil || openErr != nil {
+				http.Error(w, "duplicate admission", 409)
+				return
+			}
+			_, writeErr := file.Write(raw)
+			closeErr := file.Close()
+			if writeErr != nil || closeErr != nil {
+				http.Error(w, "registry write failed", 500)
+				return
+			}
+			if record.Subject == "lost-ack" {
+				conn, _, err := w.(http.Hijacker).Hijack()
+				if err == nil {
+					_ = conn.Close()
+				}
+				return
+			}
+			answer = service.OrganizationTaskAcceptance{ChargeID: q.ChargeID, UpstreamID: record.UpstreamID}
+		} else {
+			raw, err := os.ReadFile(path)
+			var record acceptance
+			if err != nil || common.Unmarshal(raw, &record) != nil {
+				http.Error(w, "no receipt", 404)
+				return
+			}
+			switch r.URL.Path {
+			case "/lookup":
+				fields, err := common.DecodeRawJSONObject(env.Input)
+				if err != nil || len(fields) != 1 || fields["ChargeID"] == nil {
+					http.Error(w, "lookup requires only original ref", 400)
+					return
+				}
+				if !valid.Load() {
+					if record.Subject == "lost-ack" {
+						record.Matches = 2
+					} else {
+						record.BindingHash = strings.Repeat("0", 64)
+					}
+					invalidQueries.Store(record.Subject, true)
+				}
+				answer = record.OrganizationTaskLookupResult
+			case "/poll":
+				if q.UpstreamID != record.UpstreamID {
+					http.Error(w, "unexpected handle", 400)
+					return
+				}
+				polls.Add(1)
+				units := int64(3)
+				answer = service.OrganizationTaskOutcome{ChargeID: q.ChargeID, UpstreamID: q.UpstreamID, Terminal: true, Units: &units, Artifacts: [][]byte{[]byte(record.Subject)}}
+			default:
+				http.NotFound(w, r)
+				return
+			}
+		}
+		body, err := common.Marshal(map[string]any{"namespace": namespace, "result": answer})
+		if err == nil {
+			_, _ = w.Write(body)
+		}
+	}))
+	t.Cleanup(adapter.Close)
+	policy, err := common.Marshal(map[string]any{"organization_id": f.orgA, "actor_user_id": f.users["member"].Id, "endpoint": adapter.URL, "namespace": namespace, "model": "synthetic-async", "max_units": 6, "quota_per_unit": 10, "timeout_seconds": 4, "artifact_sets": true, "receipt_lookup": true})
+	require.NoError(t, err)
+	base, stop := f.startTaskNode(t, binary, "receipt-submit", "submit", string(policy), token)
+	post := func(key, subject string) int {
+		t.Helper()
+		raw, err := common.Marshal(map[string]string{"request_id": key, "text": subject})
+		require.NoError(t, err)
+		req, err := http.NewRequestWithContext(t.Context(), "POST", fmt.Sprintf("%s/api/organizations/%d/tasks", base, f.orgA), bytes.NewReader(raw))
+		require.NoError(t, err)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Origin", "https://issue8.test.invalid")
+		req.Header.Set("Authorization", "Bearer "+f.bearer["member"])
+		resp, err := f.client.Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		return resp.StatusCode
+	}
+	require.Equal(t, 502, post("92000000-0000-4000-8000-000000000103", "lost-ack"))
+	// Reject only the ready transition in this disposable database.
+	var trigger, drop string
+	switch f.mainKind {
+	case "sqlite":
+		trigger = "CREATE TRIGGER reject_handle BEFORE UPDATE ON tasks WHEN NEW.billing_state='ready' BEGIN SELECT RAISE(ABORT, 'synthetic handle storage failure'); END"
+		drop = "DROP TRIGGER reject_handle"
+	case "mysql":
+		trigger = "CREATE TRIGGER reject_handle BEFORE UPDATE ON tasks FOR EACH ROW BEGIN IF NEW.billing_state='ready' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic handle storage failure'; END IF; END"
+		drop = "DROP TRIGGER reject_handle"
+	case "postgres":
+		require.NoError(t, f.db.Exec("CREATE FUNCTION reject_handle() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.billing_state='ready' THEN RAISE EXCEPTION 'synthetic handle storage failure'; END IF; RETURN NEW; END $$").Error)
+		trigger = "CREATE TRIGGER reject_handle BEFORE UPDATE ON tasks FOR EACH ROW EXECUTE FUNCTION reject_handle()"
+		drop = "DROP TRIGGER reject_handle ON tasks"
+	}
+	require.NoError(t, f.db.Exec(trigger).Error)
+	require.Equal(t, 500, post("92000000-0000-4000-8000-000000000105", "lost-bind"))
+	stop()
+	require.NoError(t, f.db.Exec(drop).Error)
+	// A claimant whose deadline passed cannot bind even the genuine receipt.
+	var first model.OrganizationCharge
+	require.NoError(t, f.db.Where("organization_id = ?", f.orgA).First(&first).Error)
+	var unbound model.Task
+	require.NoError(t, f.db.Where("billing_ref = ?", fmt.Sprintf("organization-charge-%d", first.ID)).First(&unbound).Error)
+	raw, err := os.ReadFile(filepath.Join(registry, strconv.FormatInt(first.ID, 10)))
+	require.NoError(t, err)
+	var accepted acceptance
+	require.NoError(t, common.Unmarshal(raw, &accepted))
+	stale := model.SystemTaskLock{Type: model.OrganizationTaskPollType(first.PolicyHash), TaskID: "expired-run", LockedBy: "former-worker", LockedUntil: time.Now().Add(-time.Minute).Unix()}
+	require.NoError(t, f.db.Save(&stale).Error)
+	lease := model.OrganizationTaskLease{TaskID: stale.TaskID, RunnerID: stale.LockedBy}
+	dispatch := model.OrganizationTaskReceipt{Charge: first, TaskRowID: unbound.ID, PublicID: unbound.TaskID}
+	require.ErrorIs(t, lease.RecoverOrganizationTaskHandle(t.Context(), dispatch, accepted.UpstreamID), model.ErrSystemTaskLockLost)
+	require.NoError(t, f.db.Delete(&stale).Error)
+	var highWater int64
+	require.NoError(t, f.db.Model(&model.SystemTask{}).Select("COALESCE(MAX(id), 0)").Scan(&highWater).Error)
+	invalidQueries.Clear()
+	_, stopA := f.startTaskNode(t, binary, "receipt-drain-a", "drain", string(policy), token)
+	_, stopB := f.startTaskNode(t, binary, "receipt-drain-b", "drain", string(policy), token)
+	require.Eventually(t, func() bool {
+		_, a := invalidQueries.Load("lost-ack")
+		_, b := invalidQueries.Load("lost-bind")
+		var failed int64
+		return a && b && f.db.Model(&model.SystemTask{}).Where("id > ? AND type = ? AND status = ?", highWater, stale.Type, model.SystemTaskStatusFailed).Count(&failed).Error == nil && failed > 0
+	}, 60*time.Second, 200*time.Millisecond)
+	var tasks []model.Task
+	require.NoError(t, f.db.Where("organization_id = ?", f.orgA).Order("id").Find(&tasks).Error)
+	require.Len(t, tasks, 2)
+	for _, task := range tasks {
+		require.Equal(t, "dispatched", task.BillingState)
+		require.Empty(t, task.PrivateData.UpstreamTaskID)
+		require.EqualValues(t, 2, task.BillingRevision)
+	}
+	wallet := func() model.OrganizationWallet {
+		t.Helper()
+		var w model.OrganizationWallet
+		require.NoError(t, f.db.Where("organization_id = ?", f.orgA).First(&w).Error)
+		return w
+	}
+	held := wallet()
+	require.EqualValues(t, 500, held.Balance)
+	require.EqualValues(t, 120, held.Reserved)
+	require.Zero(t, polls.Load())
+	valid.Store(true)
+	require.Eventually(t, func() bool {
+		var n int64
+		return f.db.Model(&model.Task{}).Where("organization_id = ? AND billing_state = ?", f.orgA, model.TaskBillingSettled).Count(&n).Error == nil && n == 2
+	}, 90*time.Second, 200*time.Millisecond)
+	stopA()
+	stopB()
+	var charges []model.OrganizationCharge
+	require.NoError(t, f.db.Where("organization_id = ?", f.orgA).Order("id").Find(&charges).Error)
+	require.Len(t, charges, 2)
+	for i, c := range charges {
+		var task model.Task
+		require.NoError(t, f.db.First(&task, tasks[i].ID).Error)
+		require.Equal(t, fmt.Sprintf("organization-charge-%d", c.ID), *task.BillingRef)
+		raw, err := os.ReadFile(filepath.Join(registry, strconv.FormatInt(c.ID, 10)))
+		require.NoError(t, err)
+		var original acceptance
+		require.NoError(t, common.Unmarshal(raw, &original))
+		require.Equal(t, original.BindingHash, c.BindingHash)
+		require.Equal(t, original.UpstreamID, task.PrivateData.UpstreamTaskID)
+		require.EqualValues(t, 4, task.BillingRevision)
+		require.EqualValues(t, 30, c.Actual)
+		require.Equal(t, model.OrganizationChargeSettled, c.State)
+		// The original submitter may resume after recovery and settlement.
+		late := model.OrganizationTaskReceipt{Charge: c, TaskRowID: task.ID, PublicID: task.TaskID}
+		require.NoError(t, model.RecordOrganizationTaskHandle(t.Context(), late, original.UpstreamID))
+		require.ErrorIs(t, model.RecordOrganizationTaskHandle(t.Context(), late, "other-handle"), model.ErrOrganizationConflict)
+		var unchanged model.Task
+		require.NoError(t, f.db.First(&unchanged, task.ID).Error)
+		require.Equal(t, task.BillingRevision, unchanged.BillingRevision)
+		require.Equal(t, original.UpstreamID, unchanged.PrivateData.UpstreamTaskID)
+		var unchangedCharge model.OrganizationCharge
+		require.NoError(t, f.db.First(&unchangedCharge, c.ID).Error)
+		require.Equal(t, c, unchangedCharge)
+		t.Logf("%s ref organization-charge-%d: recovered original handle, revision 2 to 4, settled %d", original.Subject, c.ID, c.Actual)
+		var files int64
+		require.NoError(t, f.db.Model(&model.OrganizationTaskFile{}).Where("task_row_id = ?", task.ID).Count(&files).Error)
+		require.EqualValues(t, 1, files)
+	}
+	final := wallet()
+	require.EqualValues(t, 440, final.Balance)
+	require.Zero(t, final.Reserved)
+	require.EqualValues(t, 2, sends.Load())
+	require.EqualValues(t, 2, polls.Load())
+	t.Log("two original submissions; ambiguous and mismatched receipts held 120; both original handles bound once, two terminal polls and settlements; balance 440, reserved 0")
 }

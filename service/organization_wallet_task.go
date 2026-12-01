@@ -24,7 +24,16 @@ type OrganizationTaskPolicy struct {
 	Timeout        time.Duration
 	ArtifactSets   bool
 	Submit         func(context.Context, OrganizationWalletSyncDispatch) (OrganizationTaskAcceptance, error)
+	Lookup         func(context.Context, int64) (OrganizationTaskLookupResult, error)
 	Poll           func(context.Context, OrganizationTaskQuery) (OrganizationTaskOutcome, error)
+}
+
+// Matches counts all original acceptances for this namespace and charge.
+type OrganizationTaskLookupResult struct {
+	ChargeID    int64
+	BindingHash string
+	UpstreamID  string
+	Matches     int
 }
 
 type OrganizationTaskAcceptance struct {
@@ -93,7 +102,11 @@ func SubmitOrganizationWalletTask(ctx context.Context, actor AuthIdentity, orgID
 		return dispatch, nil
 	}
 	callCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), policy.Timeout)
-	ack, err := policy.Submit(callCtx, OrganizationWalletSyncDispatch{ChargeID: dispatch.Charge.ID, Model: policy.Model, Text: input, MaxUnits: policy.MaxUnits})
+	submission := OrganizationWalletSyncDispatch{ChargeID: dispatch.Charge.ID, Model: policy.Model, Text: input, MaxUnits: policy.MaxUnits}
+	if policy.Lookup != nil {
+		submission.BindingHash = dispatch.Charge.BindingHash
+	}
+	ack, err := policy.Submit(callCtx, submission)
 	expired := organizationTaskCallExpired(callCtx)
 	cancel()
 	if err != nil || expired || ack.ChargeID != dispatch.Charge.ID || ack.UpstreamID == "" {
@@ -113,12 +126,12 @@ func PollOrganizationWalletTasks(ctx context.Context, policy OrganizationTaskPol
 		return err
 	}
 	result := lease.ReconcileUnsentOrganizationTasks(ctx, policy.OrganizationID, policy.ActorUserID, hash)
-	through, err := model.OrganizationTaskPollHighWater(ctx, policy.OrganizationID, policy.ActorUserID, hash)
+	through, err := model.OrganizationTaskPollHighWater(ctx, policy.OrganizationID, policy.ActorUserID, hash, policy.Lookup != nil)
 	if err != nil {
 		return errors.Join(result, err)
 	}
 	for after := int64(0); after < through; {
-		tasks, next, err := model.PendingOrganizationTasks(ctx, policy.OrganizationID, policy.ActorUserID, hash, after, through)
+		tasks, next, err := model.PendingOrganizationTasks(ctx, policy.OrganizationID, policy.ActorUserID, hash, after, through, policy.Lookup != nil)
 		if err != nil {
 			return errors.Join(result, err)
 		}
@@ -139,6 +152,23 @@ func PollOrganizationWalletTasks(ctx context.Context, policy OrganizationTaskPol
 }
 
 func pollOrganizationWalletTask(ctx context.Context, policy OrganizationTaskPolicy, task model.OrganizationTaskReceipt, lease model.OrganizationTaskLease) error {
+	if task.UpstreamID == "" {
+		if policy.Lookup == nil {
+			return ErrOrganizationChargeUnconfirmed
+		}
+		lookupCtx, cancel := context.WithTimeout(ctx, policy.Timeout)
+		receipt, err := policy.Lookup(lookupCtx, task.Charge.ID)
+		expired := organizationTaskCallExpired(lookupCtx)
+		cancel()
+		if err != nil || expired || receipt.Matches != 1 || receipt.ChargeID != task.Charge.ID ||
+			len(task.Charge.BindingHash) != 64 || receipt.BindingHash != task.Charge.BindingHash {
+			return ErrOrganizationChargeUnconfirmed
+		}
+		if err := lease.RecoverOrganizationTaskHandle(ctx, task, receipt.UpstreamID); err != nil {
+			return err
+		}
+		task.UpstreamID = receipt.UpstreamID
+	}
 	callCtx, cancel := context.WithTimeout(ctx, policy.Timeout)
 	out, err := policy.Poll(callCtx, OrganizationTaskQuery{ChargeID: task.Charge.ID, UpstreamID: task.UpstreamID})
 	expired := organizationTaskCallExpired(callCtx)

@@ -39,11 +39,13 @@ type organizationTaskRuntimeConfig struct {
 	QuotaPerUnit   int64  `json:"quota_per_unit"`
 	TimeoutSeconds int64  `json:"timeout_seconds"`
 	ArtifactSets   bool   `json:"artifact_sets"`
+	ReceiptLookup  bool   `json:"receipt_lookup"`
 }
 
 // NewOrganizationTaskRuntime binds the application to an authenticated local
 // task adapter. The loopback bridge is provisioned separately from New API.
-// Every master for the same policy must use the same durable adapter namespace.
+// Masters sharing a policy must agree on its durable namespace and receipt
+// lookup capability because they claim the same scheduler task type.
 func NewOrganizationTaskRuntime(mode, configJSON, token string) (*OrganizationTaskRuntime, error) {
 	if mode == "" || mode == "off" {
 		return nil, nil
@@ -138,6 +140,16 @@ func NewOrganizationTaskRuntime(mode, configJSON, token string) (*OrganizationTa
 			return result, err
 		},
 	}
+	if cfg.ReceiptLookup {
+		// Query by original charge in this namespace. The adapter must return
+		// the binding recorded at admission, never a value supplied by lookup.
+		policy.Lookup = func(ctx context.Context, chargeID int64) (OrganizationTaskLookupResult, error) {
+			var result OrganizationTaskLookupResult
+			err := send(ctx, "/lookup", struct{ ChargeID int64 }{chargeID}, &result,
+				"ChargeID", "BindingHash", "UpstreamID", "Matches")
+			return result, err
+		}
+	}
 	hash, err := policy.Digest()
 	if err != nil {
 		return nil, invalid
@@ -179,7 +191,7 @@ func (r *OrganizationTaskRuntime) NewPayload() any { return nil }
 func (r *OrganizationTaskRuntime) Enabled() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	pending, err := model.HasOrganizationTaskWork(ctx, r.policy.OrganizationID, r.policy.ActorUserID, r.policyHash)
+	pending, err := model.HasOrganizationTaskWork(ctx, r.policy.OrganizationID, r.policy.ActorUserID, r.policyHash, r.policy.Lookup != nil)
 	if err != nil {
 		common.SysError(common.LogText("organization task worker could not check pending work"))
 	}
