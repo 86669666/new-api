@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "b48139bf988c337a8b4a1965a275370d569db7be",
-    "candidate_sha": "16de03c16828bf15adbe2091dbaf37494c3c18e0",
-    "candidate_tree": "96266c039e4dffb055f31fb76e149252d58e2852",
-    "check_id": 141481257204,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 46304998731,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "cd6856d0e68fc6a29ade61f19608134105cbb2a5",
-    "native_attempt": 3,
-    "native_job": 141483024415,
-    "proof_sha256": "81902c2780d25f3e73f508c2cc672f7bfc001966b0db6fafb274aed446c08762",
-    "pull_number": 284
-  },
-  "archive": {
-    "bytes": 14917,
-    "commit": "daeb8cf30e8a9596bcbb31ffac1d90287811f8f4",
-    "path": "preparation/pr285-dcfd7f23-reviewed-organization-task-runtime.zip",
-    "sha256": "549be9838f7fae72d90f7df173706b98b1a1121e4a001ccf064068da47ac5c4e"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v3",
-  "expires_at": 1795992881,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 46308364765,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "e82319798cafdca87571b6ddfbb1c05f",
-  "not_before": 1795985621,
-  "review": {
-    "authority": "Codex expert hydra_review",
-    "scope": "Org task process wiring, fixed adapter receipts, leased drain and three-engine isolated verification",
-    "sha256": "b4a115b7d6197a1ed2796d94e81479c76542c096b75b9973a61c4159a3f9d152",
-    "source": "Independent candidate review dcfd7f23e0e995c2df4c1dc80c6f3adf44537dc9"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "cd6856d0e68fc6a29ade61f19608134105cbb2a5",
     "candidate_sha": "dcfd7f23e0e995c2df4c1dc80c6f3adf44537dc9",
     "candidate_tree": "e32333abcda007ebdf024e81e499a30299abb8f4",
-    "changed_files": 9,
-    "premerge_sha": "a21f1f9589f4655a0a5252c75b8e3509b504602e",
+    "check_id": 141492646243,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 46308364765,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "9ac6959edf994fef4c50076fbae7cc03bf3c94fb",
+    "native_attempt": 2,
+    "native_job": 141492800636,
+    "proof_sha256": "2f4e130804aef8471b91ca7bc6e2f832536feb54ac75b2be67c10d9eaa3efb86",
     "pull_number": 285
+  },
+  "archive": {
+    "bytes": 15564,
+    "commit": "339939672800220f359aad05cf86dc238ce2eb9f",
+    "path": "preparation/pr286-1c597833-reviewed-settlement-handoff.zip",
+    "sha256": "c06255a4dec32b4af340e82d074cc145f6dd2206a172c94d201f1cc1e2a1dc57"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v4",
+  "expires_at": 1796166284,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 46743268636,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "4953bdd70697e770c0403544e34f30c4",
+  "not_before": 1796159024,
+  "review": {
+    "authority": "Codex independent reviewer fence_review",
+    "scope": "Item 8 worker lease handoff at settlement; exact four-file patch and Germany three-engine results",
+    "sha256": "33f820663c790809fd9512f13eadfabce978a81a9e6e4a3abe980e24e2ffebef",
+    "source": "Independent candidate review 1c59783350f9e009e50253116ba5d5cabfb7bbc1"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "9ac6959edf994fef4c50076fbae7cc03bf3c94fb",
+    "candidate_sha": "1c59783350f9e009e50253116ba5d5cabfb7bbc1",
+    "candidate_tree": "af4337ed6773c9db83c05075e0997a61a21ebb58",
+    "changed_files": 4,
+    "premerge_sha": "84378225ff207ea72fc19f71ad31eec0d4f09559",
+    "pull_number": 286
   }
 }
