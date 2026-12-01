@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -30,16 +31,17 @@ type OrganizationTaskRuntime struct {
 var _ ScheduledSystemTaskHandler = (*OrganizationTaskRuntime)(nil)
 
 type organizationTaskRuntimeConfig struct {
-	OrganizationID int64  `json:"organization_id"`
-	ActorUserID    int    `json:"actor_user_id"`
-	Endpoint       string `json:"endpoint"`
-	Namespace      string `json:"namespace"`
-	Model          string `json:"model"`
-	MaxUnits       int64  `json:"max_units"`
-	QuotaPerUnit   int64  `json:"quota_per_unit"`
-	TimeoutSeconds int64  `json:"timeout_seconds"`
-	ArtifactSets   bool   `json:"artifact_sets"`
-	ReceiptLookup  bool   `json:"receipt_lookup"`
+	OrganizationID     int64  `json:"organization_id"`
+	ActorUserID        int    `json:"actor_user_id"`
+	Endpoint           string `json:"endpoint"`
+	Namespace          string `json:"namespace"`
+	Model              string `json:"model"`
+	MaxUnits           int64  `json:"max_units"`
+	QuotaPerUnit       int64  `json:"quota_per_unit"`
+	TimeoutSeconds     int64  `json:"timeout_seconds"`
+	ArtifactSets       bool   `json:"artifact_sets"`
+	ReceiptLookup      bool   `json:"receipt_lookup"`
+	RejectionPublicKey string `json:"rejection_public_key"`
 }
 
 // NewOrganizationTaskRuntime binds the application to an authenticated local
@@ -140,6 +142,16 @@ func NewOrganizationTaskRuntime(mode, configJSON, token string) (*OrganizationTa
 			return result, err
 		},
 	}
+	// Read-side authority for this existing namespace, including its older unbound
+	// dispatches. It does not change the payer, price, or scheduler identity.
+	if cfg.RejectionPublicKey != "" {
+		key, err := hex.DecodeString(cfg.RejectionPublicKey)
+		if !cfg.ReceiptLookup || err != nil || len(key) != ed25519.PublicKeySize || hex.EncodeToString(key) != cfg.RejectionPublicKey {
+			return nil, invalid
+		}
+		policy.RejectionNamespace = cfg.Namespace
+		policy.RejectionPublicKey = ed25519.PublicKey(key)
+	}
 	if cfg.ReceiptLookup {
 		// Query by original charge in this namespace. The adapter must return
 		// the binding recorded at admission, never a value supplied by lookup.
@@ -163,6 +175,23 @@ func decodeOrganizationTaskAdapterResult(raw common.RawMessage, result any, allo
 	fields, err := common.DecodeRawJSONObject(raw)
 	if err != nil {
 		return err
+	}
+	if lookup, ok := result.(*OrganizationTaskLookupResult); ok && fields["Outcome"] != nil {
+		keys := []string{"Outcome", "ChargeID", "BindingHash", "DecisionID", "DecidedAt", "Final", "Billable", "Signature"}
+		if len(fields) != len(keys) {
+			return ErrOrganizationChargeUnconfirmed
+		}
+		for _, k := range keys {
+			if fields[k] == nil || bytes.Equal(bytes.TrimSpace(fields[k]), []byte("null")) {
+				return ErrOrganizationChargeUnconfirmed
+			}
+		}
+		var proof model.OrganizationTaskRejection
+		if err := common.Unmarshal(raw, &proof); err != nil {
+			return ErrOrganizationChargeUnconfirmed
+		}
+		*lookup = OrganizationTaskLookupResult{Rejection: &proof}
+		return nil
 	}
 	for key := range fields {
 		if !slices.Contains(allowedFields, key) {
