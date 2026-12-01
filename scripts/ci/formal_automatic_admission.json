@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "cd6856d0e68fc6a29ade61f19608134105cbb2a5",
-    "candidate_sha": "dcfd7f23e0e995c2df4c1dc80c6f3adf44537dc9",
-    "candidate_tree": "e32333abcda007ebdf024e81e499a30299abb8f4",
-    "check_id": 141492646243,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 46308364765,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "9ac6959edf994fef4c50076fbae7cc03bf3c94fb",
-    "native_attempt": 2,
-    "native_job": 141492800636,
-    "proof_sha256": "2f4e130804aef8471b91ca7bc6e2f832536feb54ac75b2be67c10d9eaa3efb86",
-    "pull_number": 285
-  },
-  "archive": {
-    "bytes": 15564,
-    "commit": "339939672800220f359aad05cf86dc238ce2eb9f",
-    "path": "preparation/pr286-1c597833-reviewed-settlement-handoff.zip",
-    "sha256": "c06255a4dec32b4af340e82d074cc145f6dd2206a172c94d201f1cc1e2a1dc57"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v4",
-  "expires_at": 1796166284,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 46743268636,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "4953bdd70697e770c0403544e34f30c4",
-  "not_before": 1796159024,
-  "review": {
-    "authority": "Codex independent reviewer fence_review",
-    "scope": "Item 8 worker lease handoff at settlement; exact four-file patch and Germany three-engine results",
-    "sha256": "33f820663c790809fd9512f13eadfabce978a81a9e6e4a3abe980e24e2ffebef",
-    "source": "Independent candidate review 1c59783350f9e009e50253116ba5d5cabfb7bbc1"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "9ac6959edf994fef4c50076fbae7cc03bf3c94fb",
     "candidate_sha": "1c59783350f9e009e50253116ba5d5cabfb7bbc1",
     "candidate_tree": "af4337ed6773c9db83c05075e0997a61a21ebb58",
-    "changed_files": 4,
-    "premerge_sha": "84378225ff207ea72fc19f71ad31eec0d4f09559",
+    "check_id": 142996043174,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 46743268636,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "e00fc9d0e91ee0e91cb686b630cd963f7c3c9e5c",
+    "native_attempt": 2,
+    "native_job": 142996436521,
+    "proof_sha256": "59ceaa4c3a0d38b83963a85093927f8d248d45d468fb34ca7a0aa59a5cd6ecea",
     "pull_number": 286
+  },
+  "archive": {
+    "bytes": 16294,
+    "commit": "a7485345f1f677bc2d17543256c4dee5052d865d",
+    "path": "preparation/pr287-3a4f5585-reviewed-receipt-recovery.zip",
+    "sha256": "44282404732900b154f8eabc77bfe1f156800d85c97365996187284026228514"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v5",
+  "expires_at": 1796170384,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 46756289915,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "c744ee07e967c7c596562cde1b50f8e8",
+  "not_before": 1796163124,
+  "review": {
+    "authority": "Codex independent reviewer fence_review",
+    "scope": "Issue 8 item 11 original receipt recovery; exact five-file patch and German three-engine results",
+    "sha256": "ccf49ba9143bb35c9800de001d4efe973655a5a0da03095437c65cd8e410b5ff",
+    "source": "Independent candidate review 3a4f55858cb778c784e414f7a41de07dc0a7b6ec"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "e00fc9d0e91ee0e91cb686b630cd963f7c3c9e5c",
+    "candidate_sha": "3a4f55858cb778c784e414f7a41de07dc0a7b6ec",
+    "candidate_tree": "8fc4419734b350875d53a3e1138b9d578be3bac8",
+    "changed_files": 5,
+    "premerge_sha": "9eb8f013723dc99af21d23ac15a59dbc87d1f6bc",
+    "pull_number": 287
   }
 }
