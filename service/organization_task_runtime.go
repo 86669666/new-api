@@ -138,7 +138,7 @@ func NewOrganizationTaskRuntime(mode, configJSON, token string) (*OrganizationTa
 			return result, err
 		},
 	}
-	hash, err := policy.digest()
+	hash, err := policy.Digest()
 	if err != nil {
 		return nil, invalid
 	}
@@ -169,8 +169,7 @@ func (r *OrganizationTaskRuntime) SubmissionPolicy() *OrganizationTaskPolicy {
 }
 
 func (r *OrganizationTaskRuntime) Type() string {
-	// Keep the type within the existing 64-character task and lock columns.
-	return "org_task_poll_" + r.policyHash[:48]
+	return model.OrganizationTaskPollType(r.policyHash)
 }
 
 func (r *OrganizationTaskRuntime) Interval() time.Duration { return 15 * time.Second }
@@ -189,7 +188,7 @@ func (r *OrganizationTaskRuntime) Enabled() bool {
 
 func (r *OrganizationTaskRuntime) Run(ctx context.Context, task *model.SystemTask, runnerID string) {
 	status, reason := model.SystemTaskStatusSucceeded, ""
-	if err := PollOrganizationWalletTasks(ctx, r.policy); err != nil {
+	if err := PollOrganizationWalletTasks(ctx, r.policy, model.OrganizationTaskLease{TaskID: task.TaskID, RunnerID: runnerID}); err != nil {
 		status, reason = model.SystemTaskStatusFailed, "organization_task_poll_incomplete"
 	}
 	if err := model.FinishSystemTask(task.TaskID, runnerID, status, nil, reason); err != nil && !errors.Is(err, model.ErrSystemTaskLockLost) {

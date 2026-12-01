@@ -3,6 +3,7 @@ package router
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -40,8 +41,41 @@ type organizationTaskWorkerFixture struct {
 	Actor               int
 	Session             model.AuthSessionIdentity
 	Reservation         *model.OrganizationChargeRequest
+	Lease               *model.OrganizationTaskLease
 	Claim               bool
 	ArtifactSets        bool
+}
+
+// The fixture exposes the settlement transaction boundary to the parent
+// process. No transaction or database lock is held while waiting for release.
+type settlementBarrierPool struct {
+	*sql.DB
+	ready, resume *os.File
+}
+
+func (p settlementBarrierPool) BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error) {
+	if _, err := p.ready.Write([]byte{1}); err != nil {
+		return nil, err
+	}
+	var signal [1]byte
+	if _, err := io.ReadFull(p.resume, signal[:]); err != nil {
+		return nil, err
+	}
+	return p.DB.BeginTx(ctx, opts)
+}
+
+func organizationFixtureTaskLease(t *testing.T, hash string) model.OrganizationTaskLease {
+	t.Helper()
+	lock := model.SystemTaskLock{Type: model.OrganizationTaskPollType(hash), TaskID: "fixture-pass", LockedBy: "fixture-worker", LockedUntil: time.Now().Add(time.Hour).Unix()}
+	require.NoError(t, model.DB.Where("type = ?", lock.Type).FirstOrCreate(&lock).Error)
+	return model.OrganizationTaskLease{TaskID: lock.TaskID, RunnerID: lock.LockedBy}
+}
+
+func pollOrganizationTaskFixture(t *testing.T, policy service.OrganizationTaskPolicy) error {
+	t.Helper()
+	hash, err := policy.Digest()
+	require.NoError(t, err)
+	return service.PollOrganizationWalletTasks(t.Context(), policy, organizationFixtureTaskLease(t, hash))
 }
 
 func organizationTaskFixturePolicy(t *testing.T, cfg organizationTaskWorkerFixture) service.OrganizationTaskPolicy {
@@ -142,7 +176,19 @@ func TestOrganizationWalletTaskPollProcess(t *testing.T) {
 		fmt.Println("RESERVED_BEFORE_EXIT")
 		os.Exit(42)
 	}
-	err = service.PollOrganizationWalletTasks(t.Context(), organizationTaskFixturePolicy(t, cfg))
+	if cfg.Lease != nil {
+		barrier := settlementBarrierPool{pool, os.NewFile(3, "settlement-ready"), os.NewFile(4, "settlement-resume")}
+		db.Config.ConnPool, db.Statement.ConnPool = barrier, barrier
+		err := service.PollOrganizationWalletTasks(t.Context(), organizationTaskFixturePolicy(t, cfg), *cfg.Lease)
+		if errors.Is(err, model.ErrSystemTaskLockLost) {
+			t.Log("POLL_RESULT=lease_lost")
+			return
+		}
+		require.NoError(t, err)
+		t.Log("POLL_RESULT=settled")
+		return
+	}
+	err = pollOrganizationTaskFixture(t, organizationTaskFixturePolicy(t, cfg))
 	if errors.Is(err, service.ErrOrganizationChargeUnconfirmed) {
 		t.Log("POLL_RESULT=unconfirmed")
 		return
@@ -168,7 +214,7 @@ func runOrganizationTaskFixtureProcess(t *testing.T, cfg organizationTaskWorkerF
 func TestOrganizationWalletTask(t *testing.T) {
 	f := newOrganizationHTTPFixture(t)
 	actor := f.users["member"]
-	require.NoError(t, f.db.AutoMigrate(&model.OrganizationCharge{}))
+	require.NoError(t, f.db.AutoMigrate(&model.SystemTaskLock{}, &model.OrganizationCharge{}))
 	require.NoError(t, f.db.Create(&model.OrganizationWallet{OrganizationID: f.orgA, Balance: 250}).Error)
 	require.NoError(t, f.db.Create(&model.OrganizationWallet{OrganizationID: f.orgB, Balance: 80}).Error)
 	require.NoError(t, f.db.Model(&model.User{}).Where("id = ?", actor.Id).UpdateColumn("quota", 123).Error)
@@ -367,7 +413,7 @@ func TestOrganizationWalletTask(t *testing.T) {
 				_ = tx.AddError(failure)
 			}
 		}))
-		err := model.FinishOrganizationTask(t.Context(), binding, 40, false, artifact)
+		err := organizationFixtureTaskLease(t, binding.Charge.PolicyHash).FinishOrganizationTask(t.Context(), binding, 40, false, artifact)
 		require.NoError(t, f.db.Callback().Update().Remove("fixture:abort-task-terminal"))
 		require.ErrorIs(t, err, failure)
 		checkWallet(t, 250, 180)
@@ -406,11 +452,11 @@ func TestOrganizationWalletTask(t *testing.T) {
 
 		settled := taskBinding(t, successID)
 		refunded := taskBinding(t, zeroID)
-		require.NoError(t, model.FinishOrganizationTask(t.Context(), settled, 40, false, artifact))
-		require.NoError(t, model.FinishOrganizationTask(t.Context(), refunded, 0, true, nil))
-		require.ErrorIs(t, model.FinishOrganizationTask(t.Context(), settled, 50, false, artifact), model.ErrOrganizationConflict)
-		require.ErrorIs(t, model.FinishOrganizationTask(t.Context(), settled, 40, false, []byte("replacement")), model.ErrOrganizationConflict)
-		require.ErrorIs(t, model.FinishOrganizationTask(t.Context(), settled, 0, true, nil), model.ErrOrganizationConflict)
+		require.NoError(t, organizationFixtureTaskLease(t, settled.Charge.PolicyHash).FinishOrganizationTask(t.Context(), settled, 40, false, artifact))
+		require.NoError(t, organizationFixtureTaskLease(t, refunded.Charge.PolicyHash).FinishOrganizationTask(t.Context(), refunded, 0, true, nil))
+		require.ErrorIs(t, organizationFixtureTaskLease(t, settled.Charge.PolicyHash).FinishOrganizationTask(t.Context(), settled, 50, false, artifact), model.ErrOrganizationConflict)
+		require.ErrorIs(t, organizationFixtureTaskLease(t, settled.Charge.PolicyHash).FinishOrganizationTask(t.Context(), settled, 40, false, []byte("replacement")), model.ErrOrganizationConflict)
+		require.ErrorIs(t, organizationFixtureTaskLease(t, settled.Charge.PolicyHash).FinishOrganizationTask(t.Context(), settled, 0, true, nil), model.ErrOrganizationConflict)
 		assert.Equal(t, settled, taskBinding(t, successID))
 		assert.Equal(t, refunded, taskBinding(t, zeroID))
 		checkWallet(t, 210, 60)
@@ -641,7 +687,7 @@ func TestOrganizationWalletTask(t *testing.T) {
 func TestOrganizationTaskCleanupDispatchRace(t *testing.T) {
 	f := newOrganizationHTTPFixture(t)
 	actor := f.users["member"]
-	require.NoError(t, f.db.AutoMigrate(&model.OrganizationCharge{}))
+	require.NoError(t, f.db.AutoMigrate(&model.SystemTaskLock{}, &model.OrganizationCharge{}))
 	require.NoError(t, f.db.Create(&model.OrganizationWallet{OrganizationID: f.orgA, Balance: 250}).Error)
 	identity := service.AuthIdentity{UserID: actor.Id, SessionID: f.sids["member"], UserAuthVersion: 1, SessionVersion: 1}
 	req := model.OrganizationChargeRequest{OrganizationID: f.orgA, RequestKey: "92000000-0000-4000-8000-000000000204",
@@ -673,7 +719,7 @@ func TestOrganizationTaskCleanupDispatchRace(t *testing.T) {
 	}()
 	result := make(chan error, 1)
 	go func() {
-		result <- model.ReconcileUnsentOrganizationTasks(t.Context(), f.orgA, actor.Id, req.PolicyHash)
+		result <- organizationFixtureTaskLease(t, req.PolicyHash).ReconcileUnsentOrganizationTasks(t.Context(), f.orgA, actor.Id, req.PolicyHash)
 	}()
 	select {
 	case <-selected:
@@ -699,7 +745,7 @@ func TestOrganizationTaskCleanupDispatchRace(t *testing.T) {
 
 func TestOrganizationWalletTaskFileSet(t *testing.T) {
 	f := newOrganizationHTTPFixture(t)
-	require.NoError(t, f.db.AutoMigrate(&model.OrganizationCharge{}, &model.OrganizationTaskFile{}))
+	require.NoError(t, f.db.AutoMigrate(&model.SystemTaskLock{}, &model.OrganizationCharge{}, &model.OrganizationTaskFile{}))
 	require.NoError(t, f.db.Create(&model.OrganizationWallet{OrganizationID: f.orgA, Balance: 500}).Error)
 	oldOrigins := common.SessionCookieTrustedURLs
 	common.SessionCookieTrustedURLs = []string{f.server.URL}
@@ -806,7 +852,7 @@ func TestOrganizationWalletTaskFileSet(t *testing.T) {
 	first, second := base+"/result-1/content", base+"/result-2/content"
 	legacyPolicy := policy
 	legacyPolicy.ArtifactSets = false
-	require.NoError(t, service.PollOrganizationWalletTasks(t.Context(), legacyPolicy))
+	require.NoError(t, pollOrganizationTaskFixture(t, legacyPolicy))
 	assert.Zero(t, polls.Load(), "old policy must not claim the new result contract")
 	status, _, _ := f.request(t, "GET", base, "member", "", nil)
 	assert.Equal(t, 404, status)
@@ -819,7 +865,7 @@ func TestOrganizationWalletTaskFileSet(t *testing.T) {
 				_ = tx.AddError(failed)
 			}
 		}))
-		err := service.PollOrganizationWalletTasks(t.Context(), policy)
+		err := pollOrganizationTaskFixture(t, policy)
 		require.NoError(t, f.db.Callback().Create().Remove(callback))
 		require.ErrorIs(t, err, failed)
 		check(t, task, model.OrganizationChargeDispatched, 500, 60, 0)
@@ -834,9 +880,9 @@ func TestOrganizationWalletTaskFileSet(t *testing.T) {
 		require.NoError(t, err, "fresh worker failed")
 		require.Contains(t, string(raw), "POLL_RESULT=ok")
 		check(t, task, model.OrganizationChargeSettled, 460, 0, 2)
-		require.NoError(t, model.FinishOrganizationTaskFiles(t.Context(), task, 40, files))
-		require.ErrorIs(t, model.FinishOrganizationTaskFiles(t.Context(), task, 40, [][]byte{files[1], files[0]}), model.ErrOrganizationConflict)
-		require.ErrorIs(t, model.FinishOrganizationTask(t.Context(), task, 40, false, []byte("different representation")), model.ErrOrganizationConflict)
+		require.NoError(t, organizationFixtureTaskLease(t, task.Charge.PolicyHash).FinishOrganizationTaskFiles(t.Context(), task, 40, files))
+		require.ErrorIs(t, organizationFixtureTaskLease(t, task.Charge.PolicyHash).FinishOrganizationTaskFiles(t.Context(), task, 40, [][]byte{files[1], files[0]}), model.ErrOrganizationConflict)
+		require.ErrorIs(t, organizationFixtureTaskLease(t, task.Charge.PolicyHash).FinishOrganizationTask(t.Context(), task, 40, false, []byte("different representation")), model.ErrOrganizationConflict)
 		check(t, task, model.OrganizationChargeSettled, 460, 0, 2)
 		status, _, payload := f.request(t, "GET", base, "member", "", nil)
 		require.Equal(t, 200, status)
@@ -943,13 +989,13 @@ func TestOrganizationWalletTaskFileSet(t *testing.T) {
 		status, headers, _ = download(t, "GET", second, "member", http.Header{"If-None-Match": {etag}})
 		assert.Equal(t, 404, status)
 		assert.Empty(t, headers.Get("ETag"))
-		require.ErrorIs(t, model.FinishOrganizationTaskFiles(t.Context(), task, 40, files), model.ErrOrganizationConflict)
+		require.ErrorIs(t, organizationFixtureTaskLease(t, task.Charge.PolicyHash).FinishOrganizationTaskFiles(t.Context(), task, 40, files), model.ErrOrganizationConflict)
 		require.NoError(t, row.UpdateColumn("data", files[1]).Error)
 		require.NoError(t, f.db.Where("task_row_id = ? AND position = ?", task.TaskRowID, 2).Delete(&model.OrganizationTaskFile{}).Error)
 		status, headers, _ = download(t, "HEAD", second, "member", nil)
 		assert.Equal(t, 404, status)
 		assert.Empty(t, headers.Get("Content-Disposition"))
-		require.ErrorIs(t, model.FinishOrganizationTaskFiles(t.Context(), task, 40, files), model.ErrOrganizationConflict)
+		require.ErrorIs(t, organizationFixtureTaskLease(t, task.Charge.PolicyHash).FinishOrganizationTaskFiles(t.Context(), task, 40, files), model.ErrOrganizationConflict)
 		check(t, task, model.OrganizationChargeSettled, 460, 0, 1)
 	})
 
@@ -957,7 +1003,7 @@ func TestOrganizationWalletTaskFileSet(t *testing.T) {
 		base, pending := submit(t, "000000000002")
 		for variant := int32(1); variant <= 5; variant++ {
 			mode.Store(variant)
-			require.ErrorIs(t, service.PollOrganizationWalletTasks(t.Context(), policy), service.ErrOrganizationChargeUnconfirmed, "variant %d", variant)
+			require.ErrorIs(t, pollOrganizationTaskFixture(t, policy), service.ErrOrganizationChargeUnconfirmed, "variant %d", variant)
 			check(t, pending, model.OrganizationChargeDispatched, 460, 60, 0)
 		}
 		status, _, _ := f.request(t, "GET", base, "member", "", nil)
@@ -979,7 +1025,7 @@ func TestOrganizationTaskRuntimeWiring(t *testing.T) {
 
 	f := newOrganizationHTTPFixture(t)
 	actor := f.users["member"]
-	require.NoError(t, f.db.AutoMigrate(&model.OrganizationCharge{}))
+	require.NoError(t, f.db.AutoMigrate(&model.SystemTaskLock{}, &model.OrganizationCharge{}))
 	require.NoError(t, f.db.Create(&model.OrganizationWallet{OrganizationID: f.orgA, Balance: 250}).Error)
 	require.NoError(t, f.db.Create(&model.OrganizationWallet{OrganizationID: f.orgB, Balance: 80}).Error)
 	require.NoError(t, f.db.Model(&model.User{}).Where("id = ?", actor.Id).UpdateColumn("quota", 123).Error)
@@ -1227,4 +1273,135 @@ func TestOrganizationTaskRuntimeWiring(t *testing.T) {
 		assert.Equal(t, want, string(raw))
 	}
 	t.Log("normal binary: off, guarded submit, durable drain takeover and original wallet settled")
+}
+
+func TestOrganizationTaskSettlementHandoff(t *testing.T) {
+	f := newOrganizationHTTPFixture(t)
+	require.NoError(t, f.db.AutoMigrate(&model.SystemTask{}, &model.SystemTaskLock{}, &model.OrganizationCharge{}, &model.OrganizationTaskFile{}))
+	require.NoError(t, f.db.Create(&model.OrganizationWallet{OrganizationID: f.orgA, Balance: 250}).Error)
+	actor := f.users["member"]
+	files := [][]byte{[]byte("synthetic result")}
+	units := int64(4)
+	var polls atomic.Int32
+	adapter := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var q service.OrganizationTaskQuery
+		var result any
+		if common.DecodeJson(r.Body, &q) != nil {
+			http.Error(w, "invalid input", http.StatusBadRequest)
+			return
+		}
+		switch r.URL.Path {
+		case "/submit":
+			result = service.OrganizationTaskAcceptance{ChargeID: q.ChargeID, UpstreamID: "fixture-task"}
+		case "/poll":
+			polls.Add(1)
+			result = service.OrganizationTaskOutcome{ChargeID: q.ChargeID, UpstreamID: q.UpstreamID, Terminal: true, Units: &units, Artifacts: files}
+		default:
+			http.NotFound(w, r)
+			return
+		}
+		body, err := common.Marshal(result)
+		if err == nil {
+			_, _ = w.Write(body)
+		}
+	}))
+	t.Cleanup(adapter.Close)
+	cfg := organizationTaskWorkerFixture{Kind: f.mainKind, DSN: f.mainDSN, Endpoint: adapter.URL, Org: f.orgA, Actor: actor.Id, ArtifactSets: true}
+	policy := organizationTaskFixturePolicy(t, cfg)
+	who := service.AuthIdentity{UserID: actor.Id, SessionID: f.sids["member"], UserAuthVersion: 1, SessionVersion: 1}
+	receipt, err := service.SubmitOrganizationWalletTask(t.Context(), who, f.orgA, "71000000-0000-4000-8000-000000008008", "synthetic task", policy)
+	require.NoError(t, err)
+	taskType := model.OrganizationTaskPollType(receipt.Charge.PolicyHash)
+	claim := func(owner string) model.OrganizationTaskLease {
+		task, err := model.CreateSystemTask(taskType, nil, nil)
+		require.NoError(t, err)
+		task, ok, err := model.ClaimSystemTask(task.ID, taskType, owner, time.Now().Add(time.Minute).Unix())
+		require.NoError(t, err)
+		require.True(t, ok)
+		return model.OrganizationTaskLease{TaskID: task.TaskID, RunnerID: owner}
+	}
+
+	// Both independent worker processes stop after validating the synthetic
+	// terminal receipt, at BeginTx, before either can issue a settlement write.
+	start := func(lease model.OrganizationTaskLease) func(string) {
+		ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
+		t.Cleanup(cancel)
+		ready, childReady, err := os.Pipe()
+		require.NoError(t, err)
+		childResume, resume, err := os.Pipe()
+		require.NoError(t, err)
+		for _, pipe := range []*os.File{ready, childReady, childResume, resume} {
+			t.Cleanup(func() { _ = pipe.Close() })
+		}
+		cfg.Lease = &lease
+		input, err := common.Marshal(cfg)
+		require.NoError(t, err)
+		binary, err := os.Executable()
+		require.NoError(t, err)
+		cmd := exec.CommandContext(ctx, binary, "-test.run", "^TestOrganizationWalletTaskPollProcess$", "-test.v")
+		cmd.Env = append(os.Environ(), "NEWAPI_ORGANIZATION_TASK_POLL_CHILD=issue8-de-20261128")
+		cmd.Stdin = bytes.NewReader(input)
+		cmd.ExtraFiles = []*os.File{childReady, childResume}
+		var output bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &output, &output
+		require.NoError(t, cmd.Start())
+		require.NoError(t, childReady.Close())
+		require.NoError(t, childResume.Close())
+		done := make(chan error, 1)
+		go func() { done <- cmd.Wait(); close(done) }()
+		t.Cleanup(func() { cancel(); <-done })
+		require.NoError(t, ready.SetReadDeadline(time.Now().Add(8*time.Second)))
+		var signal [1]byte
+		_, err = io.ReadFull(ready, signal[:])
+		require.NoError(t, err, "worker did not reach the settlement transaction")
+		return func(want string) {
+			_, err := resume.Write([]byte{1})
+			require.NoError(t, err)
+			err = <-done
+			require.NoError(t, err, "%s", output.String())
+			require.Contains(t, output.String(), "POLL_RESULT="+want)
+		}
+	}
+	type state struct {
+		Task    model.Task
+		Wallet  model.OrganizationWallet
+		Charge  model.OrganizationCharge
+		Files   []model.OrganizationTaskFile
+		Entries []model.OrganizationWalletEntry
+	}
+	read := func() (s state) {
+		require.NoError(t, f.db.First(&s.Task, receipt.TaskRowID).Error)
+		require.NoError(t, f.db.First(&s.Wallet, receipt.Charge.WalletID).Error)
+		require.NoError(t, f.db.First(&s.Charge, receipt.Charge.ID).Error)
+		require.NoError(t, f.db.Where("task_row_id = ?", receipt.TaskRowID).Order("position").Find(&s.Files).Error)
+		require.NoError(t, f.db.Where("organization_id = ?", f.orgA).Order("id").Find(&s.Entries).Error)
+		return
+	}
+	before := read()
+	require.Equal(t, model.TaskBillingReady, before.Task.BillingState)
+	require.Equal(t, model.OrganizationChargeDispatched, before.Charge.State)
+	require.EqualValues(t, 60, before.Wallet.Reserved)
+	require.Empty(t, before.Files)
+	a := claim("worker-a")
+	resumeA := start(a)
+	require.EqualValues(t, 1, polls.Load())
+	require.NoError(t, model.FinishSystemTask(a.TaskID, a.RunnerID, model.SystemTaskStatusFailed, nil, "fixture handoff"))
+	b := claim("worker-b")
+	resumeB := start(b)
+	require.EqualValues(t, 2, polls.Load())
+	resumeA("lease_lost")
+	require.Equal(t, before, read(), "stale holder changed persisted business state")
+	resumeB("settled")
+	after := read()
+	require.Equal(t, model.TaskBillingSettled, after.Task.BillingState)
+	require.Equal(t, model.OrganizationChargeSettled, after.Charge.State)
+	require.EqualValues(t, 210, after.Wallet.Balance)
+	require.Zero(t, after.Wallet.Reserved)
+	require.EqualValues(t, 40, after.Task.Quota)
+	require.Equal(t, before.Task.BillingRevision+1, after.Task.BillingRevision)
+	require.Len(t, after.Files, 1)
+	require.Equal(t, files[0], after.Files[0].Data)
+	require.NoError(t, b.FinishOrganizationTaskFiles(t.Context(), receipt, 40, files))
+	require.Equal(t, after, read(), "replaying the receipt changed persisted business state")
+	t.Log("two worker processes reached settlement before BeginTx; A refused after lease transfer with no persisted changes; B settled 40 once, one artifact, replay unchanged")
 }
