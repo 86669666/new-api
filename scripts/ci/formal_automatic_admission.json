@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "9ac6959edf994fef4c50076fbae7cc03bf3c94fb",
-    "candidate_sha": "1c59783350f9e009e50253116ba5d5cabfb7bbc1",
-    "candidate_tree": "af4337ed6773c9db83c05075e0997a61a21ebb58",
-    "check_id": 142996043174,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 46743268636,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "e00fc9d0e91ee0e91cb686b630cd963f7c3c9e5c",
-    "native_attempt": 2,
-    "native_job": 142996436521,
-    "proof_sha256": "59ceaa4c3a0d38b83963a85093927f8d248d45d468fb34ca7a0aa59a5cd6ecea",
-    "pull_number": 286
-  },
-  "archive": {
-    "bytes": 16294,
-    "commit": "a7485345f1f677bc2d17543256c4dee5052d865d",
-    "path": "preparation/pr287-3a4f5585-reviewed-receipt-recovery.zip",
-    "sha256": "44282404732900b154f8eabc77bfe1f156800d85c97365996187284026228514"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v5",
-  "expires_at": 1796170384,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 46756289915,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "c744ee07e967c7c596562cde1b50f8e8",
-  "not_before": 1796163124,
-  "review": {
-    "authority": "Codex independent reviewer fence_review",
-    "scope": "Issue 8 item 11 original receipt recovery; exact five-file patch and German three-engine results",
-    "sha256": "ccf49ba9143bb35c9800de001d4efe973655a5a0da03095437c65cd8e410b5ff",
-    "source": "Independent candidate review 3a4f55858cb778c784e414f7a41de07dc0a7b6ec"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "e00fc9d0e91ee0e91cb686b630cd963f7c3c9e5c",
     "candidate_sha": "3a4f55858cb778c784e414f7a41de07dc0a7b6ec",
     "candidate_tree": "8fc4419734b350875d53a3e1138b9d578be3bac8",
-    "changed_files": 5,
-    "premerge_sha": "9eb8f013723dc99af21d23ac15a59dbc87d1f6bc",
+    "check_id": 143039132419,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 46756289915,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "4c30ecc99ddb90c3d1724c085121d80086af886e",
+    "native_attempt": 2,
+    "native_job": 143039511214,
+    "proof_sha256": "e0c9accd32eff724f44d421c23f114e39a73f103a75155ed21b423ec924fcf1e",
     "pull_number": 287
+  },
+  "archive": {
+    "bytes": 16355,
+    "commit": "56dc61cd2a3a88d6cd8b4ba6c1113a06177a08dd",
+    "path": "preparation/pr288-fe3e3852-reviewed-final-rejection.zip",
+    "sha256": "4f5ff956f803a7211658539c914dab45f27c3171735392c79dfbcc549bc22561"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v6",
+  "expires_at": 1796174223,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 46767157667,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "4e9ddf0de043c3642f53cff6a7f34964",
+  "not_before": 1796166963,
+  "review": {
+    "authority": "Codex independent reviewer fence_review",
+    "scope": "Issue 8 signed final rejection and atomic release of original reservation; exact five-file patch and German three-engine results",
+    "sha256": "6c21ca22c48f7d15276d1a64368341967b46c719c45872fdce99012b32e3d19d",
+    "source": "Independent candidate review fe3e385258085f3cb261dcce90f945bbf06c56d9"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "4c30ecc99ddb90c3d1724c085121d80086af886e",
+    "candidate_sha": "fe3e385258085f3cb261dcce90f945bbf06c56d9",
+    "candidate_tree": "9ac6d3ee451b8da44832634f461ef390b457a521",
+    "changed_files": 5,
+    "premerge_sha": "e90fe079d4350383ef8ccacf3225d947cd533760",
+    "pull_number": 288
   }
 }
