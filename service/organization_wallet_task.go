@@ -47,7 +47,7 @@ type OrganizationTaskOutcome struct {
 	Artifacts  [][]byte `json:",omitempty"`
 }
 
-func (p OrganizationTaskPolicy) digest() (string, error) {
+func (p OrganizationTaskPolicy) Digest() (string, error) {
 	if p.OrganizationID <= 0 || p.ActorUserID <= 0 || p.AdapterID == "" || p.Model == "" || p.Submit == nil || p.Poll == nil ||
 		p.Timeout <= 0 || p.Timeout > 30*time.Second || p.MaxUnits <= 0 || p.QuotaPerUnit <= 0 || p.MaxUnits > math.MaxInt32/p.QuotaPerUnit {
 		return "", model.ErrOrganizationForbidden
@@ -68,7 +68,7 @@ func (p OrganizationTaskPolicy) digest() (string, error) {
 
 func SubmitOrganizationWalletTask(ctx context.Context, actor AuthIdentity, orgID int64, key, input string, policy OrganizationTaskPolicy) (model.OrganizationTaskReceipt, error) {
 	var zero model.OrganizationTaskReceipt
-	hash, err := policy.digest()
+	hash, err := policy.Digest()
 	if err != nil {
 		return zero, err
 	}
@@ -107,12 +107,12 @@ func SubmitOrganizationWalletTask(ctx context.Context, actor AuthIdentity, orgID
 	return model.ReserveOrganizationTask(ctx, actor, req)
 }
 
-func PollOrganizationWalletTasks(ctx context.Context, policy OrganizationTaskPolicy) error {
-	hash, err := policy.digest()
+func PollOrganizationWalletTasks(ctx context.Context, policy OrganizationTaskPolicy, lease model.OrganizationTaskLease) error {
+	hash, err := policy.Digest()
 	if err != nil {
 		return err
 	}
-	result := model.ReconcileUnsentOrganizationTasks(ctx, policy.OrganizationID, policy.ActorUserID, hash)
+	result := lease.ReconcileUnsentOrganizationTasks(ctx, policy.OrganizationID, policy.ActorUserID, hash)
 	through, err := model.OrganizationTaskPollHighWater(ctx, policy.OrganizationID, policy.ActorUserID, hash)
 	if err != nil {
 		return errors.Join(result, err)
@@ -129,7 +129,7 @@ func PollOrganizationWalletTasks(ctx context.Context, policy OrganizationTaskPol
 			if err := ctx.Err(); err != nil {
 				return errors.Join(result, err)
 			}
-			if err := pollOrganizationWalletTask(ctx, policy, task); err != nil {
+			if err := pollOrganizationWalletTask(ctx, policy, task, lease); err != nil {
 				result = errors.Join(result, err)
 			}
 		}
@@ -138,7 +138,7 @@ func PollOrganizationWalletTasks(ctx context.Context, policy OrganizationTaskPol
 	return result
 }
 
-func pollOrganizationWalletTask(ctx context.Context, policy OrganizationTaskPolicy, task model.OrganizationTaskReceipt) error {
+func pollOrganizationWalletTask(ctx context.Context, policy OrganizationTaskPolicy, task model.OrganizationTaskReceipt, lease model.OrganizationTaskLease) error {
 	callCtx, cancel := context.WithTimeout(ctx, policy.Timeout)
 	out, err := policy.Poll(callCtx, OrganizationTaskQuery{ChargeID: task.Charge.ID, UpstreamID: task.UpstreamID})
 	expired := organizationTaskCallExpired(callCtx)
@@ -165,13 +165,13 @@ func pollOrganizationWalletTask(ctx context.Context, policy OrganizationTaskPoli
 		if !policy.ArtifactSets || out.NoCharge || len(out.Artifact) != 0 {
 			return ErrOrganizationChargeUnconfirmed
 		}
-		err := model.FinishOrganizationTaskFiles(context.WithoutCancel(ctx), task, actual, out.Artifacts)
+		err := lease.FinishOrganizationTaskFiles(context.WithoutCancel(ctx), task, actual, out.Artifacts)
 		if errors.Is(err, model.ErrOrganizationInvalidInput) {
 			return ErrOrganizationChargeUnconfirmed
 		}
 		return err
 	}
-	return model.FinishOrganizationTask(context.WithoutCancel(ctx), task, actual, out.NoCharge, out.Artifact)
+	return lease.FinishOrganizationTask(context.WithoutCancel(ctx), task, actual, out.NoCharge, out.Artifact)
 }
 
 func organizationTaskCallExpired(ctx context.Context) bool {

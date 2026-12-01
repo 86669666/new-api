@@ -26,6 +26,36 @@ func organizationTaskBillingRef(chargeID int64) string {
 	return "organization-charge-" + strconv.FormatInt(chargeID, 10)
 }
 
+// OrganizationTaskLease identifies one claimed scheduler run; the policy is
+// taken from the locked charge, never from a receipt supplied by the adapter.
+type OrganizationTaskLease struct {
+	TaskID   string
+	RunnerID string
+}
+
+func OrganizationTaskPollType(policyHash string) string {
+	// System task types and lock keys are limited to 64 characters.
+	return "org_task_poll_" + policyHash[:min(len(policyHash), 48)]
+}
+
+func (lease OrganizationTaskLease) check(tx *gorm.DB, policyHash string) error {
+	if lease.TaskID == "" || lease.RunnerID == "" || len(policyHash) != 64 {
+		return ErrSystemTaskLockLost
+	}
+	var lock SystemTaskLock
+	err := lockForUpdate(tx).Where("type = ?", OrganizationTaskPollType(policyHash)).Take(&lock).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return ErrSystemTaskLockLost
+	}
+	if err != nil {
+		return err
+	}
+	if lock.TaskID != lease.TaskID || lock.LockedBy != lease.RunnerID || lock.LockedUntil < common.GetTimestamp() {
+		return ErrSystemTaskLockLost
+	}
+	return nil
+}
+
 type OrganizationTaskReceipt struct {
 	Charge     OrganizationCharge
 	TaskRowID  int64
@@ -208,7 +238,7 @@ func organizationTaskCharge(db *gorm.DB, task Task) (OrganizationCharge, error) 
 
 // ReconcileUnsentOrganizationTasks recovers only expired reservations for the
 // configured worker. A durable dispatch claim is never expired by this pass.
-func ReconcileUnsentOrganizationTasks(ctx context.Context, orgID int64, actorID int, policyHash string) error {
+func (lease OrganizationTaskLease) ReconcileUnsentOrganizationTasks(ctx context.Context, orgID int64, actorID int, policyHash string) error {
 	expiredAt := organizationNow().Add(-organizationTaskIntentAge).Unix()
 	query := organizationTaskWorkQuery(ctx, orgID, actorID, policyHash, TaskBillingIntent).
 		Where("submit_time > 0 AND submit_time <= ?", expiredAt).Session(&gorm.Session{})
@@ -226,7 +256,7 @@ func ReconcileUnsentOrganizationTasks(ctx context.Context, orgID int64, actorID 
 		for _, task := range tasks {
 			charge, err := organizationTaskCharge(DB.WithContext(ctx), task)
 			if err == nil {
-				err = cancelUnsentOrganizationTask(ctx, organizationTaskReceipt(charge, task), expiredAt)
+				err = cancelUnsentOrganizationTask(ctx, organizationTaskReceipt(charge, task), expiredAt, lease)
 			}
 			if err != nil {
 				result = errors.Join(result, err)
@@ -238,12 +268,15 @@ func ReconcileUnsentOrganizationTasks(ctx context.Context, orgID int64, actorID 
 }
 
 func CancelUnsentOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt) error {
-	return cancelUnsentOrganizationTask(ctx, receipt, 0)
+	return cancelUnsentOrganizationTask(ctx, receipt, 0, OrganizationTaskLease{})
 }
 
-func cancelUnsentOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt, expiredAt int64) error {
+func cancelUnsentOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt, expiredAt int64, lease OrganizationTaskLease) error {
 	return withLockedOrganizationTask(ctx, receipt, func(tx *gorm.DB, org Organization, wallet *OrganizationWallet, charge *OrganizationCharge, task Task) error {
 		if expiredAt != 0 {
+			if err := lease.check(tx, charge.PolicyHash); err != nil {
+				return err
+			}
 			if task.SubmitTime <= 0 || task.SubmitTime > expiredAt {
 				return nil
 			}
@@ -274,18 +307,18 @@ func cancelUnsentOrganizationTask(ctx context.Context, receipt OrganizationTaskR
 
 // FinishOrganizationTask publishes the public terminal status and the charge
 // transition as one commit, through the original wallet even after revocation.
-func FinishOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt, actual int64, noCharge bool, artifact []byte) error {
-	return finishOrganizationTask(ctx, receipt, actual, noCharge, artifact, nil)
+func (lease OrganizationTaskLease) FinishOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt, actual int64, noCharge bool, artifact []byte) error {
+	return lease.finishOrganizationTask(ctx, receipt, actual, noCharge, artifact, nil)
 }
 
-func FinishOrganizationTaskFiles(ctx context.Context, receipt OrganizationTaskReceipt, actual int64, files [][]byte) error {
+func (lease OrganizationTaskLease) FinishOrganizationTaskFiles(ctx context.Context, receipt OrganizationTaskReceipt, actual int64, files [][]byte) error {
 	if len(files) == 0 || len(files) > OrganizationTaskFileMaxCount {
 		return ErrOrganizationInvalidInput
 	}
-	return finishOrganizationTask(ctx, receipt, actual, false, nil, files)
+	return lease.finishOrganizationTask(ctx, receipt, actual, false, nil, files)
 }
 
-func finishOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt, actual int64, noCharge bool, artifact []byte, files [][]byte) error {
+func (lease OrganizationTaskLease) finishOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt, actual int64, noCharge bool, artifact []byte, files [][]byte) error {
 	if actual < 0 || actual > math.MaxInt32 || len(artifact) > OrganizationTaskResultMaxBytes || noCharge && (actual != 0 || len(artifact) != 0) {
 		return ErrOrganizationInvalidInput
 	}
@@ -299,6 +332,9 @@ func finishOrganizationTask(ctx context.Context, receipt OrganizationTaskReceipt
 		refs = append(refs, organizationTaskFileRef(file))
 	}
 	return withLockedOrganizationTask(ctx, receipt, func(tx *gorm.DB, org Organization, wallet *OrganizationWallet, charge *OrganizationCharge, task Task) error {
+		if err := lease.check(tx, charge.PolicyHash); err != nil {
+			return err
+		}
 		if receipt.UpstreamID == "" || task.PrivateData.UpstreamTaskID != receipt.UpstreamID ||
 			(task.BillingState != TaskBillingReady && task.BillingState != TaskBillingSettled) {
 			return ErrOrganizationConflict
