@@ -154,11 +154,25 @@ func writeOrganizationTask(tx *gorm.DB, task Task, updates map[string]any) error
 // RecordOrganizationTaskHandle binds a confirmed acceptance to the task. A
 // dispatch with an unknown handle stays held and is never selected for polling.
 func RecordOrganizationTaskHandle(ctx context.Context, receipt OrganizationTaskReceipt, upstreamID string) error {
+	return recordOrganizationTaskHandle(ctx, receipt, upstreamID, nil)
+}
+
+func (lease OrganizationTaskLease) RecoverOrganizationTaskHandle(ctx context.Context, receipt OrganizationTaskReceipt, upstreamID string) error {
+	return recordOrganizationTaskHandle(ctx, receipt, upstreamID, &lease)
+}
+
+func recordOrganizationTaskHandle(ctx context.Context, receipt OrganizationTaskReceipt, upstreamID string, lease *OrganizationTaskLease) error {
 	if upstreamID == "" || len(upstreamID) > 128 || strings.ContainsAny(upstreamID, "\x00\r\n") {
 		return ErrOrganizationInvalidInput
 	}
 	return withLockedOrganizationTask(ctx, receipt, func(tx *gorm.DB, _ Organization, _ *OrganizationWallet, charge *OrganizationCharge, task Task) error {
-		if task.BillingState == TaskBillingReady && task.PrivateData.UpstreamTaskID == upstreamID && charge.State == OrganizationChargeDispatched {
+		if lease != nil {
+			if err := lease.check(tx, charge.PolicyHash); err != nil {
+				return err
+			}
+		}
+		if task.PrivateData.UpstreamTaskID == upstreamID && (task.BillingState == TaskBillingReady && charge.State == OrganizationChargeDispatched ||
+			task.BillingState == TaskBillingSettled && (charge.State == OrganizationChargeSettled || charge.State == OrganizationChargeReleased)) {
 			return nil
 		}
 		if charge.State != OrganizationChargeDispatched || task.BillingState != organizationTaskDispatched || task.PrivateData.UpstreamTaskID != "" {
@@ -170,44 +184,51 @@ func RecordOrganizationTaskHandle(ctx context.Context, receipt OrganizationTaskR
 	})
 }
 
-func organizationTaskWorkQuery(ctx context.Context, orgID int64, actorID int, policyHash, state string) *gorm.DB {
-	return DB.WithContext(ctx).Model(&Task{}).Where("organization_id = ? AND user_id = ? AND billing_protocol = ? AND billing_state = ? AND billing_progress = ?",
-		orgID, actorID, OrganizationTaskBillingProtocol, state, policyHash)
+func organizationTaskWorkQuery(ctx context.Context, orgID int64, actorID int, policyHash string, states ...string) *gorm.DB {
+	return DB.WithContext(ctx).Model(&Task{}).Where("organization_id = ? AND user_id = ? AND billing_protocol = ? AND billing_state IN ? AND billing_progress = ?",
+		orgID, actorID, OrganizationTaskBillingProtocol, states, policyHash)
+}
+
+func organizationTaskPollStates(lookup bool) []string {
+	if lookup {
+		return []string{TaskBillingReady, organizationTaskDispatched}
+	}
+	return []string{TaskBillingReady}
 }
 
 // HasOrganizationTaskWork selects only work the configured worker can advance.
-func HasOrganizationTaskWork(ctx context.Context, orgID int64, actorID int, policyHash string) (bool, error) {
+func HasOrganizationTaskWork(ctx context.Context, orgID int64, actorID int, policyHash string, lookup bool) (bool, error) {
 	var ids []int64
 	expiredAt := organizationNow().Add(-organizationTaskIntentAge).Unix()
 	err := DB.WithContext(ctx).Model(&Task{}).
 		Where("organization_id = ? AND user_id = ? AND billing_protocol = ? AND billing_progress = ?",
 			orgID, actorID, OrganizationTaskBillingProtocol, policyHash).
-		Where("(billing_state = ? OR (billing_state = ? AND submit_time > 0 AND submit_time <= ?))",
-			TaskBillingReady, TaskBillingIntent, expiredAt).
+		Where("(billing_state IN ? OR (billing_state = ? AND submit_time > 0 AND submit_time <= ?))",
+			organizationTaskPollStates(lookup), TaskBillingIntent, expiredAt).
 		Limit(1).Pluck("id", &ids).Error
 	return len(ids) != 0, err
 }
 
-func OrganizationTaskPollHighWater(ctx context.Context, orgID int64, actorID int, policyHash string) (int64, error) {
+func OrganizationTaskPollHighWater(ctx context.Context, orgID int64, actorID int, policyHash string, lookup bool) (int64, error) {
 	var id int64
-	err := organizationTaskWorkQuery(ctx, orgID, actorID, policyHash, TaskBillingReady).Select("COALESCE(MAX(id), 0)").Scan(&id).Error
+	err := organizationTaskWorkQuery(ctx, orgID, actorID, policyHash, organizationTaskPollStates(lookup)...).Select("COALESCE(MAX(id), 0)").Scan(&id).Error
 	return id, err
 }
 
 // PendingOrganizationTasks paginates within a fixed pass so older unfinished
 // work cannot starve newer tasks. The cursor follows queried rows even when
 // another worker settles a row during this read.
-func PendingOrganizationTasks(ctx context.Context, orgID int64, actorID int, policyHash string, after, through int64) ([]OrganizationTaskReceipt, int64, error) {
+func PendingOrganizationTasks(ctx context.Context, orgID int64, actorID int, policyHash string, after, through int64, lookup bool) ([]OrganizationTaskReceipt, int64, error) {
 	db := DB.WithContext(ctx)
 	var tasks []Task
-	err := organizationTaskWorkQuery(ctx, orgID, actorID, policyHash, TaskBillingReady).Where("id > ? AND id <= ?", after, through).
+	err := organizationTaskWorkQuery(ctx, orgID, actorID, policyHash, organizationTaskPollStates(lookup)...).Where("id > ? AND id <= ?", after, through).
 		Order("id").Limit(20).Find(&tasks).Error
 	if err != nil || len(tasks) == 0 {
 		return nil, 0, err
 	}
 	receipts := make([]OrganizationTaskReceipt, 0, len(tasks))
 	for _, task := range tasks {
-		if task.PrivateData.UpstreamTaskID == "" {
+		if (task.PrivateData.UpstreamTaskID == "") != (task.BillingState == organizationTaskDispatched) {
 			return nil, 0, ErrOrganizationConflict
 		}
 		charge, err := organizationTaskCharge(db, task)

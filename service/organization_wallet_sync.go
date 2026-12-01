@@ -29,10 +29,11 @@ type OrganizationWalletSyncPolicy struct {
 }
 
 type OrganizationWalletSyncDispatch struct {
-	ChargeID int64
-	Model    string
-	Text     string
-	MaxUnits int64
+	BindingHash string `json:",omitempty"` // Set only for async adapters that retain acceptance receipts.
+	ChargeID    int64
+	Model       string
+	Text        string
+	MaxUnits    int64
 }
 
 // The adapter may only report no charge when it has a terminal receipt bound
