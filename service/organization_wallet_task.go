@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -15,21 +16,24 @@ import (
 
 // OrganizationTaskPolicy pins one server-owned adapter and payer.
 type OrganizationTaskPolicy struct {
-	OrganizationID int64
-	ActorUserID    int
-	AdapterID      string
-	Model          string
-	MaxUnits       int64
-	QuotaPerUnit   int64
-	Timeout        time.Duration
-	ArtifactSets   bool
-	Submit         func(context.Context, OrganizationWalletSyncDispatch) (OrganizationTaskAcceptance, error)
-	Lookup         func(context.Context, int64) (OrganizationTaskLookupResult, error)
-	Poll           func(context.Context, OrganizationTaskQuery) (OrganizationTaskOutcome, error)
+	RejectionNamespace string
+	RejectionPublicKey ed25519.PublicKey
+	OrganizationID     int64
+	ActorUserID        int
+	AdapterID          string
+	Model              string
+	MaxUnits           int64
+	QuotaPerUnit       int64
+	Timeout            time.Duration
+	ArtifactSets       bool
+	Submit             func(context.Context, OrganizationWalletSyncDispatch) (OrganizationTaskAcceptance, error)
+	Lookup             func(context.Context, int64) (OrganizationTaskLookupResult, error)
+	Poll               func(context.Context, OrganizationTaskQuery) (OrganizationTaskOutcome, error)
 }
 
 // Matches counts all original acceptances for this namespace and charge.
 type OrganizationTaskLookupResult struct {
+	Rejection   *model.OrganizationTaskRejection `json:"-"`
 	ChargeID    int64
 	BindingHash string
 	UpstreamID  string
@@ -160,7 +164,16 @@ func pollOrganizationWalletTask(ctx context.Context, policy OrganizationTaskPoli
 		receipt, err := policy.Lookup(lookupCtx, task.Charge.ID)
 		expired := organizationTaskCallExpired(lookupCtx)
 		cancel()
-		if err != nil || expired || receipt.Matches != 1 || receipt.ChargeID != task.Charge.ID ||
+		if err != nil || expired {
+			return ErrOrganizationChargeUnconfirmed
+		}
+		if receipt.Rejection != nil {
+			if receipt.Matches != 0 || receipt.UpstreamID != "" || receipt.BindingHash != "" || receipt.ChargeID != 0 {
+				return ErrOrganizationChargeUnconfirmed
+			}
+			return lease.ReleaseRejectedOrganizationTask(ctx, task, *receipt.Rejection, policy.RejectionNamespace, policy.RejectionPublicKey)
+		}
+		if receipt.Matches != 1 || receipt.ChargeID != task.Charge.ID ||
 			len(task.Charge.BindingHash) != 64 || receipt.BindingHash != task.Charge.BindingHash {
 			return ErrOrganizationChargeUnconfirmed
 		}

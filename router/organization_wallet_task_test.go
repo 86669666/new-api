@@ -3,7 +3,9 @@ package router
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -1641,4 +1643,198 @@ func TestOrganizationTaskReceiptRecovery(t *testing.T) {
 	require.EqualValues(t, 2, sends.Load())
 	require.EqualValues(t, 2, polls.Load())
 	t.Log("two original submissions; ambiguous and mismatched receipts held 120; both original handles bound once, two terminal polls and settlements; balance 440, reserved 0")
+}
+
+// signFixtureRejection follows the adapter contract independently of the verifier.
+func signFixtureRejection(key ed25519.PrivateKey, namespace string, proof model.OrganizationTaskRejection) model.OrganizationTaskRejection {
+	message := fmt.Sprintf(`["new-api/org-task/final-rejection/v1","%x",%d,"%s","confirmed-not-accepted",true,false,"%s",%d]`,
+		namespace, proof.ChargeID, proof.BindingHash, proof.DecisionID, proof.DecidedAt)
+	proof.Signature = hex.EncodeToString(ed25519.Sign(key, []byte(message)))
+	return proof
+}
+
+func TestOrganizationTaskFinalRejection(t *testing.T) {
+	binary := os.Getenv("NEWAPI_ORGANIZATION_TASK_APP_BINARY")
+	if binary == "" {
+		t.Skip("requires the isolated candidate application binary")
+	}
+	require.Equal(t, "isolated-ci", os.Getenv("NEWAPI_TEST_PROFILE"))
+	f := newOrganizationHTTPFixture(t)
+	require.NoError(t, f.db.AutoMigrate(&model.OrganizationCharge{}, &model.SystemTaskLock{}, &model.OrganizationTaskFile{}))
+	require.NoError(t, f.db.Create(&model.OrganizationWallet{OrganizationID: f.orgA, Balance: 500}).Error)
+	const ns = "denial-test"
+	// Fixed synthetic key for the independently encoded Node.js/OpenSSL test vector.
+	sk := ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize))
+	pk := sk.Public().(ed25519.PublicKey)
+	vector := model.OrganizationTaskRejection{Outcome: "confirmed-not-accepted", ChargeID: 7, BindingHash: strings.Repeat("a", 64), Final: true, DecisionID: "fixture:1", DecidedAt: 1796000000}
+	vector = signFixtureRejection(sk, ns, vector)
+	require.Equal(t, "d688206115172cc0e317453ec4ab1ce865fb693d127e7fd3b3df430438c6fbb6759e9ed86f50b5aa1c7c6a4c275027ea356c60fb1a7542d3f4c9af54d5fab509", vector.Signature)
+	token, err := common.GenerateRandomCharsKey(48)
+	require.NoError(t, err)
+	var wire atomic.Value
+	wire.Store("")
+	var admissions sync.Map
+	var acceptedCalls, polls atomic.Int32
+	adapter := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request struct {
+			Namespace string
+			Input     service.OrganizationWalletSyncDispatch
+		}
+		if r.Method != "POST" || r.Header.Get("Authorization") != "Bearer "+token || common.DecodeJson(r.Body, &request) != nil || request.Namespace != ns {
+			http.Error(w, "bad envelope", 400)
+			return
+		}
+		switch r.URL.Path {
+		case "/submit":
+			if _, dup := admissions.LoadOrStore(request.Input.ChargeID, request.Input); dup {
+				http.Error(w, "already decided", 409)
+				return
+			}
+			acceptedCalls.Add(1)
+			http.Error(w, "submit response unavailable", 503)
+		case "/lookup":
+			answer := wire.Load().(string)
+			if answer == "" {
+				http.Error(w, "lookup temporarily unavailable", 503)
+				return
+			}
+			fmt.Fprintf(w, `{"namespace":"denial-test","result":%s}`, answer)
+		default:
+			polls.Add(1)
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(adapter.Close)
+	cfg := map[string]any{"organization_id": f.orgA, "actor_user_id": f.users["member"].Id, "endpoint": adapter.URL, "namespace": ns, "model": "synthetic", "max_units": 6, "quota_per_unit": 10, "timeout_seconds": 4, "receipt_lookup": true}
+	config := func() string { b, e := common.Marshal(cfg); require.NoError(t, e); return string(b) }
+	legacy, err := service.NewOrganizationTaskRuntime("submit", config(), token)
+	require.NoError(t, err)
+	cfg["rejection_public_key"] = hex.EncodeToString(pk)
+	runtime, err := service.NewOrganizationTaskRuntime("submit", config(), token)
+	require.NoError(t, err)
+	require.Equal(t, legacy.Type(), runtime.Type())
+	policy := *runtime.SubmissionPolicy()
+	actor := service.AuthIdentity{UserID: f.users["member"].Id, SessionID: f.sids["member"], UserAuthVersion: 1, SessionVersion: 1}
+	submit := func(n int) model.OrganizationTaskReceipt {
+		_, e := service.SubmitOrganizationWalletTask(t.Context(), actor, f.orgA, fmt.Sprintf("92000000-0000-4000-8000-%012d", n), "synthetic denial", policy)
+		require.ErrorIs(t, e, service.ErrOrganizationChargeUnconfirmed)
+		var c model.OrganizationCharge
+		require.NoError(t, f.db.Where("organization_id = ?", f.orgA).Last(&c).Error)
+		var task model.Task
+		require.NoError(t, f.db.Where("billing_ref = ?", fmt.Sprintf("organization-charge-%d", c.ID)).Take(&task).Error)
+		return model.OrganizationTaskReceipt{Charge: c, TaskRowID: task.ID, PublicID: task.TaskID}
+	}
+	target := submit(301)
+	signed := vector
+	saved, ok := admissions.Load(target.Charge.ID)
+	require.True(t, ok)
+	signed.ChargeID = target.Charge.ID
+	signed.BindingHash = saved.(service.OrganizationWalletSyncDispatch).BindingHash
+	signed = signFixtureRejection(sk, ns, signed)
+	lease := organizationFixtureTaskLease(t, target.Charge.PolicyHash)
+	type state struct {
+		Wallet model.OrganizationWallet
+		Charge model.OrganizationCharge
+		Task   model.Task
+		Files  int64
+	}
+	read := func() (s state) {
+		require.NoError(t, f.db.First(&s.Wallet, target.Charge.WalletID).Error)
+		require.NoError(t, f.db.First(&s.Charge, target.Charge.ID).Error)
+		require.NoError(t, f.db.First(&s.Task, target.TaskRowID).Error)
+		require.NoError(t, f.db.Model(&model.OrganizationTaskFile{}).Where("task_row_id = ?", target.TaskRowID).Count(&s.Files).Error)
+		return
+	}
+	held := read()
+	require.EqualValues(t, 60, held.Wallet.Reserved)
+	rejection := func(p model.OrganizationTaskRejection) string {
+		b, e := common.Marshal(p)
+		require.NoError(t, e)
+		return string(b)
+	}
+	original := rejection(signed)
+	badBinding := signed
+	badBinding.BindingHash = strings.Repeat("f", 64)
+	otherRef := signed
+	otherRef.ChargeID++
+	for _, tc := range []struct{ name, reply string }{
+		{"unavailable", ""}, {"zero", fmt.Sprintf(`{"ChargeID":%d,"Matches":0}`, signed.ChargeID)},
+		{"wrong-binding", rejection(signFixtureRejection(sk, ns, badBinding))}, {"wrong-ref", rejection(signFixtureRejection(sk, ns, otherRef))},
+		{"wrong-namespace", rejection(signFixtureRejection(sk, "other", signed))}, {"bad-signature", strings.Replace(original, signed.Signature, strings.Repeat("0", 128), 1)},
+		{"missing-false", strings.Replace(original, `"Billable":false,`, "", 1)}, {"null", strings.Replace(original, `"Billable":false`, `"Billable":null`, 1)},
+		{"mixed", strings.Replace(original, "{", `{"Matches":1,`, 1)}, {"duplicate", strings.Replace(original, "{", `{"Final":true,`, 1)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			wire.Store(tc.reply)
+			require.Error(t, service.PollOrganizationWalletTasks(t.Context(), policy, lease))
+			require.Equal(t, held, read())
+		})
+	}
+	wire.Store(original)
+	require.Error(t, service.PollOrganizationWalletTasks(t.Context(), *legacy.SubmissionPolicy(), lease))
+	require.ErrorIs(t, lease.ReleaseRejectedOrganizationTask(t.Context(), target, vector, ns, pk), model.ErrOrganizationConflict)
+	stale := lease
+	stale.RunnerID = "other-runner"
+	require.ErrorIs(t, stale.ReleaseRejectedOrganizationTask(t.Context(), target, signed, ns, pk), model.ErrSystemTaskLockLost)
+	require.Equal(t, held, read())
+
+	failure := errors.New("fixture task update failure after wallet transition")
+	var intercepted atomic.Bool
+	const hook = "test:final_rejection_task_write"
+	require.NoError(t, f.db.Callback().Update().Before("gorm:update").Register(hook, func(tx *gorm.DB) {
+		if tx.Statement.Table == "tasks" {
+			intercepted.Store(true)
+			tx.AddError(failure)
+		}
+	}))
+	err = service.PollOrganizationWalletTasks(t.Context(), policy, lease)
+	require.NoError(t, f.db.Callback().Update().Remove(hook))
+	require.ErrorIs(t, err, failure)
+	require.True(t, intercepted.Load())
+	require.Equal(t, held, read())
+
+	require.NoError(t, f.db.Where("type = ?", runtime.Type()).Delete(&model.SystemTaskLock{}).Error)
+	_, stop := f.startTaskNode(t, binary, "final-rejection-drain", "drain", config(), token)
+	require.Eventually(t, func() bool {
+		var n int64
+		return f.db.Model(&model.OrganizationCharge{}).Where("id = ? AND state = ?", signed.ChargeID, model.OrganizationChargeReleased).Count(&n).Error == nil && n == 1
+	}, 60*time.Second, 150*time.Millisecond)
+	require.Eventually(t, func() bool {
+		var n int64
+		return f.db.Model(&model.SystemTaskLock{}).Where("type = ?", runtime.Type()).Count(&n).Error == nil && n == 0
+	}, 8*time.Second, 100*time.Millisecond)
+	stop()
+	lease = organizationFixtureTaskLease(t, target.Charge.PolicyHash)
+	final := read()
+	require.EqualValues(t, 500, final.Wallet.Balance)
+	require.Zero(t, final.Wallet.Reserved)
+	require.Equal(t, model.OrganizationChargeReleased, final.Charge.State)
+	require.Zero(t, final.Charge.Actual)
+	require.Zero(t, final.Charge.RefundedAt)
+	require.Positive(t, final.Charge.ReleasedAt)
+	require.Equal(t, model.TaskStatus(model.TaskStatusFailure), final.Task.Status)
+	require.Equal(t, model.TaskBillingSettled, final.Task.BillingState)
+	require.Equal(t, held.Task.BillingRevision+1, final.Task.BillingRevision)
+	require.Empty(t, final.Task.PrivateData.UpstreamTaskID)
+	require.Zero(t, final.Files)
+	require.Equal(t, &model.OrganizationTaskRejectionRecord{OrganizationTaskRejection: signed, Namespace: ns, PublicKey: hex.EncodeToString(pk)}, final.Task.PrivateData.OrganizationRejection)
+	require.NoError(t, lease.ReleaseRejectedOrganizationTask(t.Context(), target, signed, ns, pk))
+	changed := signed
+	changed.DecidedAt++
+	require.ErrorIs(t, lease.ReleaseRejectedOrganizationTask(t.Context(), target, signFixtureRejection(sk, ns, changed), ns, pk), model.ErrOrganizationConflict)
+	require.ErrorIs(t, model.RecordOrganizationTaskHandle(t.Context(), target, "late-ack"), model.ErrOrganizationConflict)
+	require.Equal(t, final, read())
+	bound := submit(302)
+	require.NoError(t, model.RecordOrganizationTaskHandle(t.Context(), bound, "accepted-first"))
+	signed.ChargeID = bound.Charge.ID
+	signed.BindingHash = bound.Charge.BindingHash
+	require.ErrorIs(t, lease.ReleaseRejectedOrganizationTask(t.Context(), bound, signFixtureRejection(sk, ns, signed), ns, pk), model.ErrOrganizationConflict)
+	var boundTask model.Task
+	require.NoError(t, f.db.First(&boundTask, bound.TaskRowID).Error)
+	require.Equal(t, "accepted-first", boundTask.PrivateData.UpstreamTaskID)
+	require.Nil(t, boundTask.PrivateData.OrganizationRejection)
+	require.EqualValues(t, 60, read().Wallet.Reserved)
+	require.Zero(t, polls.Load())
+	require.EqualValues(t, 2, acceptedCalls.Load())
+	t.Log("signed rejection released 60 once, balance 500; failed task write rolled back; zero and unavailable held; duplicate, stale worker and both ACK orderings checked")
 }

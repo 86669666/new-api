@@ -146,6 +146,8 @@ type TaskPrivateData struct {
 	// and every retrieval surface treats the task as not found. The zero
 	// value keeps historical rows retained and retrievable.
 	ResultDiscarded bool `json:"result_discarded,omitempty"`
+	// OrganizationRejection records the signed decision that released an unbound dispatch.
+	OrganizationRejection *OrganizationTaskRejectionRecord `json:"organization_rejection,omitempty"`
 	// OrganizationResult is the immutable output of a settled organization task.
 	OrganizationResult []byte                    `json:"organization_result,omitempty"`
 	OrganizationFiles  []OrganizationTaskFileRef `json:"organization_files,omitempty"`
@@ -227,7 +229,7 @@ func (p TaskPrivateData) Value() (driver.Value, error) {
 		p.Execution == nil && p.BillingSource == "" && p.SubscriptionId == 0 &&
 		p.TokenId == 0 && p.NodeName == "" && p.BillingContext == nil &&
 		!p.ResponsesBackground && len(p.PluginState) == 0 && p.PollFailures == 0 &&
-		!p.ResultDiscarded && len(p.OrganizationResult) == 0 && len(p.OrganizationFiles) == 0 {
+		!p.ResultDiscarded && p.OrganizationRejection == nil && len(p.OrganizationResult) == 0 && len(p.OrganizationFiles) == 0 {
 		return nil, nil
 	}
 	// 同 Properties.Value:string 避免 PG simple protocol 的 bytea 编码。
