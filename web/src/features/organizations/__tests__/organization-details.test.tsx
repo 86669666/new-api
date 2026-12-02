@@ -1260,10 +1260,12 @@ test.each(['directory', 'detail', 'members', 'artifacts', 'file'] as const)(
         rowId: '24',
         taskId: 'studio-task',
       }
-      if (kind === 'artifacts')
+      if (kind === 'artifacts') {
         return getOrganizationTaskArtifacts(task, signal)
-      if (kind === 'file')
+      }
+      if (kind === 'file') {
         return getOrganizationTaskFile(task, 'result', signal)
+      }
       return getOrganizationMembers(1, 'session-1', orgId, '0', signal)
     }
     await client
