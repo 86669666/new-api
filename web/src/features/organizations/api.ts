@@ -343,6 +343,7 @@ const organizationTaskLogsSchema = z.object({
       z.object({
         task_row_id: idSchema,
         task_id: z.string(),
+        platform: z.string().optional(),
         status: z.string(),
         submit_time: z.number().int(),
       })
@@ -430,6 +431,75 @@ export async function getOrganizationTaskLogs(
   } catch (error) {
     throw projectOrganizationRequestFailure(error, signal)
   }
+}
+
+export type OrganizationTaskSelection = {
+  actorId: number
+  sid: string
+  orgId: string
+  rowId: string
+  taskId: string
+}
+
+const artifactKeySchema = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$(?![\s\S])/)
+
+function organizationTaskArtifactsPath(selection: OrganizationTaskSelection) {
+  return `/api/organizations/${wireIdSchema.parse(selection.orgId)}/tasks/${wireIdSchema.parse(selection.rowId)}/artifacts`
+}
+
+export async function getOrganizationTaskArtifacts(
+  selection: OrganizationTaskSelection,
+  signal: AbortSignal
+) {
+  const path = organizationTaskArtifactsPath(selection)
+  const data = await readOrganizationData(
+    selection.actorId,
+    selection.sid,
+    path,
+    signal
+  )
+  const result = z
+    .object({
+      task_row_id: z.literal(selection.rowId),
+      task_id: z.literal(selection.taskId),
+      artifacts: z.array(
+        z.object({ key: artifactKeySchema, content_url: z.string() })
+      ),
+    })
+    .parse(data)
+  return result.artifacts.map(({ key, content_url }) => {
+    if (content_url !== `${path}/${key}/content`) {
+      throw new Error('Invalid organization artifact path')
+    }
+    return key
+  })
+}
+
+export async function getOrganizationTaskFile(
+  selection: OrganizationTaskSelection,
+  key: string,
+  signal: AbortSignal
+) {
+  const response = await api.get<Blob>(
+    `${organizationTaskArtifactsPath(selection)}/${artifactKeySchema.parse(key)}/content`,
+    {
+      ...organizationRequestOptions(
+        { userId: selection.actorId, sid: selection.sid },
+        signal
+      ),
+      responseType: 'blob',
+    }
+  )
+  if (
+    response.status !== 200 ||
+    response.data.type !== 'application/octet-stream' ||
+    !response.data.size
+  ) {
+    throw new Error('Organization task file unavailable')
+  }
+  return response.data
 }
 
 function validateCursor(next: string | null, afterId: string) {

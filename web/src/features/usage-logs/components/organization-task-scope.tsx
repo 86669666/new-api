@@ -30,6 +30,7 @@ import { formatTimestampToDate } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { taskStatusMapper } from '../lib/mappers'
+import { OrganizationTaskArtifacts } from './organization-task-artifacts'
 import {
   OrganizationTaskSubmission,
   type OrganizationTaskIntent,
@@ -195,6 +196,7 @@ function OrganizationTasks(props: OrganizationTasksProps) {
               <TableHead>{t('Task ID')}</TableHead>
               <TableHead>{t('Submit Time')}</TableHead>
               <TableHead>{t('Status')}</TableHead>
+              <TableHead>{t('Artifacts')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -213,6 +215,19 @@ function OrganizationTasks(props: OrganizationTasksProps) {
                     size='sm'
                     copyable={false}
                   />
+                </TableCell>
+                <TableCell>
+                  {task.platform === 'organization-task' &&
+                    task.status === 'SUCCESS' && (
+                      <OrganizationTaskArtifacts
+                        actorId={props.actorId}
+                        sid={props.sid}
+                        orgId={props.orgId}
+                        rowId={task.task_row_id}
+                        taskId={task.task_id}
+                        orgName={props.orgName}
+                      />
+                    )}
                 </TableCell>
               </TableRow>
             ))}
