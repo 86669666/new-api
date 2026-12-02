@@ -453,28 +453,32 @@ export async function getOrganizationTaskArtifacts(
   selection: OrganizationTaskSelection,
   signal: AbortSignal
 ) {
-  const path = organizationTaskArtifactsPath(selection)
-  const data = await readOrganizationData(
-    selection.actorId,
-    selection.sid,
-    path,
-    signal
-  )
-  const result = z
-    .object({
-      task_row_id: z.literal(selection.rowId),
-      task_id: z.literal(selection.taskId),
-      artifacts: z.array(
-        z.object({ key: artifactKeySchema, content_url: z.string() })
-      ),
+  try {
+    const path = organizationTaskArtifactsPath(selection)
+    const data = await readOrganizationData(
+      selection.actorId,
+      selection.sid,
+      path,
+      signal
+    )
+    const result = z
+      .object({
+        task_row_id: z.literal(selection.rowId),
+        task_id: z.literal(selection.taskId),
+        artifacts: z.array(
+          z.object({ key: artifactKeySchema, content_url: z.string() })
+        ),
+      })
+      .parse(data)
+    return result.artifacts.map(({ key, content_url }) => {
+      if (content_url !== `${path}/${key}/content`) {
+        throw new Error('Invalid organization artifact path')
+      }
+      return key
     })
-    .parse(data)
-  return result.artifacts.map(({ key, content_url }) => {
-    if (content_url !== `${path}/${key}/content`) {
-      throw new Error('Invalid organization artifact path')
-    }
-    return key
-  })
+  } catch (error) {
+    throw projectOrganizationRequestFailure(error, signal)
+  }
 }
 
 export async function getOrganizationTaskFile(
@@ -482,24 +486,28 @@ export async function getOrganizationTaskFile(
   key: string,
   signal: AbortSignal
 ) {
-  const response = await api.get<Blob>(
-    `${organizationTaskArtifactsPath(selection)}/${artifactKeySchema.parse(key)}/content`,
-    {
-      ...organizationRequestOptions(
-        { userId: selection.actorId, sid: selection.sid },
-        signal
-      ),
-      responseType: 'blob',
+  try {
+    const response = await api.get<Blob>(
+      `${organizationTaskArtifactsPath(selection)}/${artifactKeySchema.parse(key)}/content`,
+      {
+        ...organizationRequestOptions(
+          { userId: selection.actorId, sid: selection.sid },
+          signal
+        ),
+        responseType: 'blob',
+      }
+    )
+    if (
+      response.status !== 200 ||
+      response.data.type !== 'application/octet-stream' ||
+      !response.data.size
+    ) {
+      throw new Error('Organization task file unavailable')
     }
-  )
-  if (
-    response.status !== 200 ||
-    response.data.type !== 'application/octet-stream' ||
-    !response.data.size
-  ) {
-    throw new Error('Organization task file unavailable')
+    return response.data
+  } catch (error) {
+    throw projectOrganizationRequestFailure(error, signal)
   }
-  return response.data
 }
 
 function validateCursor(next: string | null, afterId: string) {
