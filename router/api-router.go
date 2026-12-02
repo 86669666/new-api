@@ -471,7 +471,7 @@ func setApiRouter(router *gin.Engine, taskPolicy *service.OrganizationTaskPolicy
 
 		taskRoute := apiRouter.Group("/task")
 		{
-			taskRoute.GET("/self", middleware.UserAuth(), controller.GetUserTask)
+			taskRoute.GET("/self", middleware.UserAuth(), controller.UserTaskHandler(taskPolicy))
 			taskRoute.GET("", middleware.AdminAuth(), controller.GetAllTask)
 			taskRoute.GET("/media/:row_id/artifacts/:artifact_key/content", middleware.DisableCache(), middleware.PersonalTaskMediaAuth(), controller.PersonalTaskArtifactContent)
 			taskRoute.HEAD("/media/:row_id/artifacts/:artifact_key/content", middleware.DisableCache(), middleware.PersonalTaskMediaAuth(), controller.PersonalTaskArtifactContent)

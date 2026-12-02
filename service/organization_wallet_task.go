@@ -79,13 +79,23 @@ func (p OrganizationTaskPolicy) Digest() (string, error) {
 	return hex.EncodeToString(hash[:]), nil
 }
 
+// AcceptsSubmissionsFor identifies the fixed submitter of an enabled task route.
+func (p *OrganizationTaskPolicy) AcceptsSubmissionsFor(orgID int64, userID int) bool {
+	return p != nil && p.OrganizationID == orgID && p.ActorUserID == userID
+}
+
+// ReservationQuota returns the hold for a policy validated by Digest.
+func (p OrganizationTaskPolicy) ReservationQuota() int64 {
+	return p.MaxUnits * p.QuotaPerUnit
+}
+
 func SubmitOrganizationWalletTask(ctx context.Context, actor AuthIdentity, orgID int64, key, input string, policy OrganizationTaskPolicy) (model.OrganizationTaskReceipt, error) {
 	var zero model.OrganizationTaskReceipt
 	hash, err := policy.Digest()
 	if err != nil {
 		return zero, err
 	}
-	if orgID != policy.OrganizationID || actor.UserID != policy.ActorUserID {
+	if !policy.AcceptsSubmissionsFor(orgID, actor.UserID) {
 		return zero, model.ErrOrganizationForbidden
 	}
 	if input == "" || len(input) > 4096 || !utf8.ValidString(input) {
@@ -93,7 +103,7 @@ func SubmitOrganizationWalletTask(ctx context.Context, actor AuthIdentity, orgID
 	}
 	requestHash := sha256.Sum256([]byte(input))
 	req := model.OrganizationChargeRequest{OrganizationID: orgID, RequestKey: key, PolicyHash: hash, RequestHash: hex.EncodeToString(requestHash[:]),
-		QuotaPerUnit: policy.QuotaPerUnit, Reserve: policy.MaxUnits * policy.QuotaPerUnit}
+		QuotaPerUnit: policy.QuotaPerUnit, Reserve: policy.ReservationQuota()}
 	task, err := model.ReserveOrganizationTask(ctx, actor, req)
 	if err != nil || task.Charge.State != model.OrganizationChargeReserved {
 		return task, err

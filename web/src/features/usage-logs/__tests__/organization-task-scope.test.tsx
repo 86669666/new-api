@@ -8,14 +8,17 @@ import { afterEach, expect, test, vi } from 'vitest'
 import {
   getMyOrganizations,
   getOrganizationTaskLogs,
+  submitOrganizationTask,
 } from '@/features/organizations/api'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { OrganizationTaskScope } from '../components/organization-task-scope'
 
-vi.mock('@/features/organizations/api', () => ({
+vi.mock('@/features/organizations/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/organizations/api')>()),
   getMyOrganizations: vi.fn(),
   getOrganizationTaskLogs: vi.fn(),
+  submitOrganizationTask: vi.fn(),
 }))
 
 afterEach(() => {
@@ -24,7 +27,7 @@ afterEach(() => {
   vi.resetAllMocks()
 })
 
-test('switching personal and organization task scope displays only the selected data', async () => {
+async function renderScope() {
   const language = createInstance()
   await language.init({ lng: 'en', resources: { en: { translation: {} } } })
   useAuthStore.getState().auth.setBundle({
@@ -48,6 +51,20 @@ test('switching personal and organization task scope displays only the selected 
     limit: 20,
     next_after_id: null,
   })
+  const queryClient = new QueryClient()
+  render(
+    <I18nextProvider i18n={language}>
+      <QueryClientProvider client={queryClient}>
+        <OrganizationTaskScope>
+          <span>personal-task</span>
+        </OrganizationTaskScope>
+      </QueryClientProvider>
+    </I18nextProvider>
+  )
+  return queryClient
+}
+
+test('switching personal and organization task scope displays only the selected data', async () => {
   vi.mocked(getOrganizationTaskLogs).mockResolvedValue({
     total: 1,
     items: [
@@ -59,16 +76,7 @@ test('switching personal and organization task scope displays only the selected 
       },
     ],
   })
-  const queryClient = new QueryClient()
-  render(
-    <I18nextProvider i18n={language}>
-      <QueryClientProvider client={queryClient}>
-        <OrganizationTaskScope>
-          <span>personal-task</span>
-        </OrganizationTaskScope>
-      </QueryClientProvider>
-    </I18nextProvider>
-  )
+  const queryClient = await renderScope()
   const selector = await screen.findByRole('combobox', { name: 'View scope' })
   expect(screen.getByText('personal-task')).toBeVisible()
   await userEvent.click(selector)
@@ -77,6 +85,9 @@ test('switching personal and organization task scope displays only the selected 
   )
   expect(await screen.findByText('studio-task')).toBeVisible()
   expect(screen.queryByText('personal-task')).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: 'Submit organization task' })
+  ).not.toBeInTheDocument()
   expect(getOrganizationTaskLogs).toHaveBeenCalledWith(
     12,
     'fixture-session',
@@ -89,4 +100,75 @@ test('switching personal and organization task scope displays only the selected 
   expect(await screen.findByText('personal-task')).toBeVisible()
   expect(screen.queryByText('studio-task')).not.toBeInTheDocument()
   queryClient.clear()
+})
+
+test('an uncertain submission keeps the original request when the task list goes offline and recovers', async () => {
+  const user = userEvent.setup()
+  vi.mocked(getOrganizationTaskLogs).mockResolvedValue({
+    total: 0,
+    items: [],
+    task_reservation_quota: 60,
+  })
+  vi.mocked(submitOrganizationTask)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({
+      task_row_id: '25',
+      task_id: 'confirmed-task',
+      status: 'SUBMITTED',
+    })
+  const client = await renderScope()
+  await user.click(await screen.findByRole('combobox', { name: 'View scope' }))
+  await user.click(
+    await screen.findByRole('option', { name: 'Example studio' })
+  )
+  await user.click(
+    await screen.findByRole('button', { name: 'Submit organization task' })
+  )
+  expect(
+    screen.getByText('This task reserves 60 quota units from Example studio.')
+  ).toBeVisible()
+  await user.type(
+    screen.getByRole('textbox', { name: 'Prompt' }),
+    'first request'
+  )
+  await user.click(screen.getByRole('button', { name: 'Submit' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Submission unconfirmed'
+  )
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  vi.mocked(getOrganizationTaskLogs).mockRejectedValueOnce(new Error('offline'))
+  await user.click(screen.getByRole('button', { name: 'Refresh' }))
+  await user.click(
+    await screen.findByRole('button', { name: /retry|try again/i })
+  )
+  const scope = screen.getByRole('combobox', { name: 'View scope' })
+  await user.click(scope)
+  await user.click(await screen.findByRole('option', { name: 'Personal' }))
+  expect(
+    screen.queryByRole('textbox', { name: 'Prompt' })
+  ).not.toBeInTheDocument()
+  await user.click(scope)
+  await user.click(
+    await screen.findByRole('option', { name: 'Example studio' })
+  )
+  await user.click(
+    await screen.findByRole('button', { name: 'Submit organization task' })
+  )
+  expect(screen.getByRole('textbox', { name: 'Prompt' })).toHaveValue(
+    'first request'
+  )
+  await user.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(await screen.findByText(/confirmed-task/)).toBeVisible()
+  const calls = vi.mocked(submitOrganizationTask).mock.calls
+  expect(calls).toHaveLength(2)
+  expect(calls[0].slice(0, 6)).toEqual([
+    12,
+    'fixture-session',
+    '16',
+    expect.stringMatching(/^[0-9a-f-]{36}$/),
+    60,
+    'first request',
+  ])
+  expect(calls[1].slice(0, 6)).toEqual(calls[0].slice(0, 6))
+  client.clear()
 })

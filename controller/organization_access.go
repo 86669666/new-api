@@ -188,7 +188,7 @@ func organizationTaskListQuery(c *gin.Context) (params model.SyncTaskQueryParams
 
 // serveOrganizationTasks is the organization branch of GET /api/task/self.
 // Only a dashboard session may read it.
-func serveOrganizationTasks(c *gin.Context, orgID int64) {
+func serveOrganizationTasks(c *gin.Context, orgID int64, policy *service.OrganizationTaskPolicy) {
 	identity, ok := middleware.RequireOrganizationScopeSession(c)
 	if !ok {
 		return
@@ -218,6 +218,13 @@ func serveOrganizationTasks(c *gin.Context, orgID int64) {
 	actorRole, err = model.RecheckOrganizationTaskListAccessWithContext(c.Request.Context(), identity, orgID, organizationWide)
 	if err != nil {
 		writeOrganizationAccessDenial(c, identity.UserID, actorRole, orgID, err)
+		return
+	}
+	if policy.AcceptsSubmissionsFor(orgID, identity.UserID) {
+		common.ApiSuccess(c, struct {
+			*common.PageInfo
+			TaskReservationQuota int64 `json:"task_reservation_quota"`
+		}{pageInfo, policy.ReservationQuota()})
 		return
 	}
 	common.ApiSuccess(c, pageInfo)

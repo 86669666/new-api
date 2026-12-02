@@ -45,6 +45,13 @@ func OrganizationWalletTaskHandler(policy service.OrganizationTaskPolicy) gin.Ha
 			writeOrganizationLifecycleError(c, err)
 			return
 		}
+		// A browser confirms the hold shown on its task page. A stale quote
+		// is unavailable even if another node would accept a different hold.
+		if values := c.Request.Header.Values("X-Organization-Task-Reservation"); len(values) > 0 &&
+			(len(values) != 1 || !policy.AcceptsSubmissionsFor(orgID, identity.UserID) || values[0] != strconv.FormatInt(policy.ReservationQuota(), 10)) {
+			writeOrganizationLifecycleError(c, model.ErrOrganizationNotFound)
+			return
+		}
 		task, err := service.SubmitOrganizationWalletTask(c.Request.Context(), identity, orgID, input["request_id"], input["text"], policy)
 		switch {
 		case errors.Is(err, model.ErrOrganizationChargeFunds):
