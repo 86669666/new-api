@@ -27,12 +27,18 @@ import { UpdateCheckerSection } from '../maintenance/update-checker-section'
 import type { OperationsSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
 import { OrganizationLimitsSection } from './organization-limits-section'
+import { PlatformOrganizationStateSection } from './platform-organization-state-section'
 
 const OPERATIONS_SECTIONS = [
   {
     id: 'client-events',
     titleKey: 'Client event collection',
     build: () => <ClientEventsSettingsSection />,
+  },
+  {
+    id: 'organization-state',
+    titleKey: 'Organization state',
+    build: () => <PlatformOrganizationStateSection />,
   },
   {
     id: 'organization-limits',

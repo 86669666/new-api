@@ -16,9 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useParams } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
+
 import { useStatus } from '@/hooks/use-status'
 
-import { SettingsPage } from '../components/settings-page'
+import { SettingsPage, SettingsPageFrame } from '../components/settings-page'
 import type { OperationsSettings } from '../types'
 import {
   OPERATIONS_DEFAULT_SECTION,
@@ -68,6 +71,27 @@ const defaultOperationsSettings: OperationsSettings = {
 
 export function OperationsSettings() {
   const { status } = useStatus()
+  const { section } = useParams({
+    from: '/_authenticated/system-settings/operations/$section',
+  })
+  const { t } = useTranslation()
+  const extraArgs: [string | undefined, number | undefined] = [
+    status?.version as string | undefined,
+    status?.start_time as number | undefined,
+  ]
+  // The organization operation rotates the session and clears the settings cache.
+  // Its form reads the platform state API directly and must survive that rotation.
+  if (section === 'organization-state') {
+    return (
+      <SettingsPageFrame title={t('Organization state')}>
+        {getOperationsSectionContent(
+          section,
+          defaultOperationsSettings,
+          ...extraArgs
+        )}
+      </SettingsPageFrame>
+    )
+  }
 
   return (
     <SettingsPage
@@ -76,10 +100,7 @@ export function OperationsSettings() {
       defaultSection={OPERATIONS_DEFAULT_SECTION}
       getSectionContent={getOperationsSectionContent}
       getSectionMeta={getOperationsSectionMeta}
-      extraArgs={[
-        status?.version as string | undefined,
-        status?.start_time as number | null | undefined,
-      ]}
+      extraArgs={extraArgs}
       loadingMessage='Loading maintenance settings...'
     />
   )

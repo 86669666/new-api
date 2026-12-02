@@ -61,7 +61,7 @@ import {
   parseOrganizationSecurityProof,
 } from './types'
 
-const organizationId = z
+export const organizationId = z
   .string()
   .regex(/^[1-9][0-9]{0,18}$(?![\s\S])/)
   .refine((value) => BigInt(value) <= 9223372036854775807n)
@@ -70,7 +70,28 @@ const organizationCommand = z.object({
   revision: organizationId,
   target_user_id: organizationId,
 })
+export const platformStateOperation = z
+  .object({
+    scope: z.literal('platform.organization.disable'),
+    context: z
+      .object({
+        schema_version: z.literal(1),
+        command: z
+          .object({
+            organization_id: organizationId,
+            revision: organizationId,
+            disabled: z.boolean(),
+            reason: z.string(),
+          })
+          .strict(),
+        snapshot: z.object({}).strict(),
+      })
+      .strict(),
+  })
+  .strict()
+
 const organizationOperation = z.discriminatedUnion('scope', [
+  platformStateOperation,
   z
     .object({
       scope: z.literal('organization.change_role'),

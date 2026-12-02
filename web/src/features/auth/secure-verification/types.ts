@@ -28,9 +28,23 @@ import type { AuthBundle, LoginSession } from '@/stores/auth-store'
 export type VerificationErrorProjector = (error: unknown) => AuthOperationError
 
 export type OrganizationVerificationScope =
+  | 'platform.organization.disable'
   | 'organization.change_role'
   | 'organization.remove'
 export type OrganizationVerificationOperation =
+  | {
+      scope: 'platform.organization.disable'
+      context: {
+        schema_version: 1
+        command: {
+          organization_id: string
+          revision: string
+          disabled: boolean
+          reason: string
+        }
+        snapshot: Record<string, never>
+      }
+    }
   | {
       scope: 'organization.change_role'
       context: {
@@ -60,10 +74,14 @@ export type OrganizationVerificationOperation =
 export function isOrganizationVerificationScope(
   scope: string
 ): scope is OrganizationVerificationScope {
-  return scope === 'organization.change_role' || scope === 'organization.remove'
+  return (
+    scope === 'organization.change_role' ||
+    scope === 'organization.remove' ||
+    scope === 'platform.organization.disable'
+  )
 }
 
-// Shared only by the two organization producers and their hook rejection exits.
+// Shared by the organization producers and their hook rejection exits.
 // Never retain the original error, even when it is already an AuthOperationError.
 const organizationFailureMessages = {
   AUTH_CANCELLED: 'Verification failed. Please try again.',
@@ -318,7 +336,11 @@ const organizationTime = z
   .refine(Number.isSafeInteger)
 const organizationProofSchema = z.object({
   proof_token: z.string().min(1),
-  scope: z.enum(['organization.change_role', 'organization.remove']),
+  scope: z.enum([
+    'organization.change_role',
+    'organization.remove',
+    'platform.organization.disable',
+  ]),
   method: z.enum(['password', '2fa', 'passkey']),
   expires_at: organizationTime,
   auth_bundle: z.object({
