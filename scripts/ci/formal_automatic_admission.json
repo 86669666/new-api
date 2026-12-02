@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "e00fc9d0e91ee0e91cb686b630cd963f7c3c9e5c",
-    "candidate_sha": "3a4f55858cb778c784e414f7a41de07dc0a7b6ec",
-    "candidate_tree": "8fc4419734b350875d53a3e1138b9d578be3bac8",
-    "check_id": 143039132419,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 46756289915,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "4c30ecc99ddb90c3d1724c085121d80086af886e",
-    "native_attempt": 2,
-    "native_job": 143039511214,
-    "proof_sha256": "e0c9accd32eff724f44d421c23f114e39a73f103a75155ed21b423ec924fcf1e",
-    "pull_number": 287
-  },
-  "archive": {
-    "bytes": 16355,
-    "commit": "56dc61cd2a3a88d6cd8b4ba6c1113a06177a08dd",
-    "path": "preparation/pr288-fe3e3852-reviewed-final-rejection.zip",
-    "sha256": "4f5ff956f803a7211658539c914dab45f27c3171735392c79dfbcc549bc22561"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v6",
-  "expires_at": 1796174223,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 46767157667,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "4e9ddf0de043c3642f53cff6a7f34964",
-  "not_before": 1796166963,
-  "review": {
-    "authority": "Codex independent reviewer fence_review",
-    "scope": "Issue 8 signed final rejection and atomic release of original reservation; exact five-file patch and German three-engine results",
-    "sha256": "6c21ca22c48f7d15276d1a64368341967b46c719c45872fdce99012b32e3d19d",
-    "source": "Independent candidate review fe3e385258085f3cb261dcce90f945bbf06c56d9"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "4c30ecc99ddb90c3d1724c085121d80086af886e",
     "candidate_sha": "fe3e385258085f3cb261dcce90f945bbf06c56d9",
     "candidate_tree": "9ac6d3ee451b8da44832634f461ef390b457a521",
-    "changed_files": 5,
-    "premerge_sha": "e90fe079d4350383ef8ccacf3225d947cd533760",
+    "check_id": 143076878565,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 46767157667,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "d852f506d4deb220506721398c77c83fbd070f48",
+    "native_attempt": 2,
+    "native_job": 143077194303,
+    "proof_sha256": "05259b4d139140dc1078665599f4e144046199ab501d4e66c0ed03f3cac5d095",
     "pull_number": 288
+  },
+  "archive": {
+    "bytes": 30391,
+    "commit": "543b2669273610081c9e37ba07e33baa8dcdd3dc",
+    "path": "preparation/pr290-892e1330-reviewed-console-submission.zip",
+    "sha256": "ad33834056789eff6941150f485be332a5b9a203c769a31a8cfbf57cde946527"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v7",
+  "expires_at": 1796234567,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 46919980187,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "4545e626c91b4c6355a179eec548b47f",
+  "not_before": 1796227307,
+  "review": {
+    "authority": "Independent Codex reviewer /root/review",
+    "scope": "Issue 289 exact 17-file candidate; scoped console submission, quota confirmation, retry and readback in Chrome with real local NewAPI and isolated SQLite",
+    "sha256": "3b6e47f2bcf0afcfe3ac422045cb3b331acc4f06f33ec911b650e16414d7a2ba",
+    "source": "Independent candidate review 892e13307e639f2ebc5afb37265e8f55be325b1f"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "d852f506d4deb220506721398c77c83fbd070f48",
+    "candidate_sha": "892e13307e639f2ebc5afb37265e8f55be325b1f",
+    "candidate_tree": "6208a1ace03452659d80ded3951ea722e7a41738",
+    "changed_files": 17,
+    "premerge_sha": "17d255931f06c6beb7538e6d2e73b1abe0c4057f",
+    "pull_number": 290
   }
 }
