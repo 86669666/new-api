@@ -332,6 +332,12 @@ const organizationWalletSchema = z.object({
   available: quotaUnitsSchema,
 })
 const organizationTaskLogsSchema = z.object({
+  task_reservation_quota: z
+    .number()
+    .int()
+    .positive()
+    .max(2147483647)
+    .optional(),
   items: z
     .array(
       z.object({
@@ -365,6 +371,41 @@ export async function getOrganizationWallet(
       throw new Error('Organization wallet identity mismatch')
     }
     return wallet
+  } catch (error) {
+    throw projectOrganizationRequestFailure(error, signal)
+  }
+}
+
+export async function submitOrganizationTask(
+  actorId: number,
+  sid: string,
+  orgId: string,
+  requestId: string,
+  reservation: number,
+  text: string,
+  signal: AbortSignal
+) {
+  try {
+    wireIdSchema.parse(orgId)
+    const response = await api.post(
+      `/api/organizations/${orgId}/tasks`,
+      { request_id: requestId, text },
+      {
+        ...organizationRequestOptions({ userId: actorId, sid }, signal),
+        headers: { 'X-Organization-Task-Reservation': String(reservation) },
+      }
+    )
+    if (response.status !== 202) throw new Error()
+    return z
+      .object({
+        success: z.literal(true),
+        data: z.object({
+          task_row_id: wireIdSchema,
+          task_id: z.string().min(1),
+          status: z.string().min(1),
+        }),
+      })
+      .parse(response.data).data
   } catch (error) {
     throw projectOrganizationRequestFailure(error, signal)
   }

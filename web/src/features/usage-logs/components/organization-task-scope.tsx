@@ -30,9 +30,19 @@ import { formatTimestampToDate } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { taskStatusMapper } from '../lib/mappers'
+import {
+  OrganizationTaskSubmission,
+  type OrganizationTaskIntent,
+} from './organization-task-submission'
 
 type ScopeProps = { actorId: number; sid: string; children: ReactNode }
-type OrganizationTasksProps = { actorId: number; sid: string; orgId: string }
+type OrganizationTasksProps = {
+  actorId: number
+  sid: string
+  orgId: string
+  orgName: string
+  unconfirmed: Map<string, OrganizationTaskIntent>
+}
 
 export function OrganizationTaskScope({ children }: { children: ReactNode }) {
   const actorId = useAuthStore((state) => state.auth.user?.id)
@@ -48,6 +58,10 @@ export function OrganizationTaskScope({ children }: { children: ReactNode }) {
 function TaskScope(props: ScopeProps) {
   const { t } = useTranslation()
   const [selected, setSelected] = useState('personal')
+  // Keep ambiguous submissions tied to this signed-in session across scope switches.
+  const [unconfirmed] = useState(
+    () => new Map<string, OrganizationTaskIntent>()
+  )
   const directory = useInfiniteQuery({
     queryKey: ['organizations', props.actorId, props.sid, 'task-directory'],
     queryFn: ({ pageParam, signal }) =>
@@ -104,6 +118,8 @@ function TaskScope(props: ScopeProps) {
             actorId={props.actorId}
             sid={props.sid}
             orgId={selectedOrg.org_id}
+            orgName={selectedOrg.name}
+            unconfirmed={unconfirmed}
           />
         ) : (
           props.children
@@ -147,39 +163,62 @@ function OrganizationTasks(props: OrganizationTasksProps) {
       />
     )
   }
-  if (tasks.data.items.length === 0 && page === 1) {
-    return <EmptyState title={t('No results found')} />
-  }
 
   return (
     <div className='h-full overflow-auto'>
-      <Table aria-label={t('Task Logs')}>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t('Task ID')}</TableHead>
-            <TableHead>{t('Submit Time')}</TableHead>
-            <TableHead>{t('Status')}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {tasks.data.items.map((task) => (
-            <TableRow key={task.task_row_id}>
-              <TableCell className='break-all whitespace-normal'>
-                {task.task_id}
-              </TableCell>
-              <TableCell>{formatTimestampToDate(task.submit_time)}</TableCell>
-              <TableCell>
-                <StatusBadge
-                  label={t(taskStatusMapper.getLabel(task.status, task.status))}
-                  variant={taskStatusMapper.getVariant(task.status)}
-                  size='sm'
-                  copyable={false}
-                />
-              </TableCell>
+      <div className='mb-3 flex flex-wrap items-center gap-2'>
+        <Button
+          variant='outline'
+          size='sm'
+          disabled={tasks.isFetching}
+          onClick={() => void tasks.refetch()}
+        >
+          {t('Refresh')}
+        </Button>
+        {tasks.data.task_reservation_quota !== undefined && (
+          <OrganizationTaskSubmission
+            {...props}
+            reservation={tasks.data.task_reservation_quota}
+            refresh={() => {
+              if (page === 1) void tasks.refetch()
+              else setPage(1)
+            }}
+          />
+        )}
+      </div>
+      {tasks.data.items.length === 0 && page === 1 ? (
+        <EmptyState title={t('No results found')} />
+      ) : (
+        <Table aria-label={t('Task Logs')}>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('Task ID')}</TableHead>
+              <TableHead>{t('Submit Time')}</TableHead>
+              <TableHead>{t('Status')}</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {tasks.data.items.map((task) => (
+              <TableRow key={task.task_row_id}>
+                <TableCell className='break-all whitespace-normal'>
+                  {task.task_id}
+                </TableCell>
+                <TableCell>{formatTimestampToDate(task.submit_time)}</TableCell>
+                <TableCell>
+                  <StatusBadge
+                    label={t(
+                      taskStatusMapper.getLabel(task.status, task.status)
+                    )}
+                    variant={taskStatusMapper.getVariant(task.status)}
+                    size='sm'
+                    copyable={false}
+                  />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
       {(page > 1 || tasks.data.total > 20) && (
         <div className='flex justify-between gap-2 py-2'>
           <Button

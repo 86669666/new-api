@@ -522,8 +522,16 @@ func GetAllTask(c *gin.Context) {
 }
 
 func GetUserTask(c *gin.Context) {
+	getUserTask(c, nil)
+}
+
+func UserTaskHandler(policy *service.OrganizationTaskPolicy) gin.HandlerFunc {
+	return func(c *gin.Context) { getUserTask(c, policy) }
+}
+
+func getUserTask(c *gin.Context, policy *service.OrganizationTaskPolicy) {
 	if orgID, code := middleware.OrganizationSelection(c); code == "" && orgID > 0 {
-		serveOrganizationTasks(c, orgID)
+		serveOrganizationTasks(c, orgID, policy)
 		return
 	}
 	userID, ok := middleware.RequirePersonalResourceOwner(c)

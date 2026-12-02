@@ -11806,7 +11806,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Personal task page, or the selected organization's task page; same envelope and item projection. The organization page and total are released only after the final authorization check preserves their initial visibility scope; empty pages are checked too.",
+            "description": "Personal task page, or the selected organization's task page; same envelope and item projection. The organization page and total are released only after the final authorization check preserves their initial visibility scope; empty pages are checked too. Only an enabled submission policy matching the selected organization and authenticated actor adds data.task_reservation_quota (positive quota units under the current policy). The console sends the confirmed value in X-Organization-Task-Reservation on POST /api/organizations/{org_id}/tasks. A mismatched hold is unavailable (404) before dispatch. Existing clients can omit this precondition.",
             "headers": {
               "Cache-Control": {
                 "schema": {
