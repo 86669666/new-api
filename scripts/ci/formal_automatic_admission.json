@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "4c30ecc99ddb90c3d1724c085121d80086af886e",
-    "candidate_sha": "fe3e385258085f3cb261dcce90f945bbf06c56d9",
-    "candidate_tree": "9ac6d3ee451b8da44832634f461ef390b457a521",
-    "check_id": 143076878565,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 46767157667,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "d852f506d4deb220506721398c77c83fbd070f48",
-    "native_attempt": 2,
-    "native_job": 143077194303,
-    "proof_sha256": "05259b4d139140dc1078665599f4e144046199ab501d4e66c0ed03f3cac5d095",
-    "pull_number": 288
-  },
-  "archive": {
-    "bytes": 30391,
-    "commit": "543b2669273610081c9e37ba07e33baa8dcdd3dc",
-    "path": "preparation/pr290-892e1330-reviewed-console-submission.zip",
-    "sha256": "ad33834056789eff6941150f485be332a5b9a203c769a31a8cfbf57cde946527"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v7",
-  "expires_at": 1796234567,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 46919980187,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "4545e626c91b4c6355a179eec548b47f",
-  "not_before": 1796227307,
-  "review": {
-    "authority": "Independent Codex reviewer /root/review",
-    "scope": "Issue 289 exact 17-file candidate; scoped console submission, quota confirmation, retry and readback in Chrome with real local NewAPI and isolated SQLite",
-    "sha256": "3b6e47f2bcf0afcfe3ac422045cb3b331acc4f06f33ec911b650e16414d7a2ba",
-    "source": "Independent candidate review 892e13307e639f2ebc5afb37265e8f55be325b1f"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "d852f506d4deb220506721398c77c83fbd070f48",
     "candidate_sha": "892e13307e639f2ebc5afb37265e8f55be325b1f",
     "candidate_tree": "6208a1ace03452659d80ded3951ea722e7a41738",
-    "changed_files": 17,
-    "premerge_sha": "17d255931f06c6beb7538e6d2e73b1abe0c4057f",
+    "check_id": 143609642309,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 46919980187,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "4b848316434d7415a9cc287a66a304183b76d921",
+    "native_attempt": 2,
+    "native_job": 143612950854,
+    "proof_sha256": "812ceed73a23b0b0b191e2ab210f0b45440a6e1e356385080a87b69d90b1b624",
     "pull_number": 290
+  },
+  "archive": {
+    "bytes": 30961,
+    "commit": "24bc25dac9c66ecfdbcb892781fa70bacf80025e",
+    "path": "preparation/pr292-5ca51c8d-reviewed-artifact-download.zip",
+    "sha256": "115210f40bff5bf241070e59db0050d4adbcb84f8f655755587305ca1344e5cc"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v8",
+  "expires_at": 1796248755,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 46955625601,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "9308eac4b4136eaf6d0e9386b4d88940",
+  "not_before": 1796241495,
+  "review": {
+    "authority": "Independent Codex reviewer /root/review",
+    "scope": "Issue 8 six-file console download: completed row, correct organization and file, revoked membership denied; real Chrome and local NewAPI/SQLite.",
+    "sha256": "1575a4b9e8e4b91262f495b35b77a8202de5ea71d341baa8f628c3b6108e303e",
+    "source": "Independent single-parent candidate review 5ca51c8d2f5205cb8014ec857474aa0ba4cb42a6"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "4b848316434d7415a9cc287a66a304183b76d921",
+    "candidate_sha": "5ca51c8d2f5205cb8014ec857474aa0ba4cb42a6",
+    "candidate_tree": "5e01c478cda85ad7dbafe11f1b2710eb4ad7d871",
+    "changed_files": 6,
+    "premerge_sha": "7052fc57c7f147ce015973f6b9a9b4015874c9ca",
+    "pull_number": 292
   }
 }
