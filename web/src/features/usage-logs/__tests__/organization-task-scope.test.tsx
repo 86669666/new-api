@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createInstance } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
@@ -7,16 +7,21 @@ import { afterEach, expect, test, vi } from 'vitest'
 
 import {
   getMyOrganizations,
+  getOrganizationTaskArtifacts,
+  getOrganizationTaskFile,
   getOrganizationTaskLogs,
   submitOrganizationTask,
 } from '@/features/organizations/api'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { OrganizationTaskScope } from '../components/organization-task-scope'
+import * as fileExport from '../lib/export'
 
 vi.mock('@/features/organizations/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/organizations/api')>()),
   getMyOrganizations: vi.fn(),
+  getOrganizationTaskArtifacts: vi.fn(),
+  getOrganizationTaskFile: vi.fn(),
   getOrganizationTaskLogs: vi.fn(),
   submitOrganizationTask: vi.fn(),
 }))
@@ -171,4 +176,59 @@ test('an uncertain submission keeps the original request when the task list goes
   ])
   expect(calls[1].slice(0, 6)).toEqual(calls[0].slice(0, 6))
   client.clear()
+})
+
+test('closing the artifact dialog abandons a pending organization file download', async () => {
+  vi.mocked(getOrganizationTaskLogs).mockResolvedValue({
+    total: 1,
+    items: [
+      {
+        task_row_id: '24',
+        task_id: 'studio-task',
+        platform: 'organization-task',
+        status: 'SUCCESS',
+        submit_time: 1,
+      },
+    ],
+  })
+  vi.mocked(getOrganizationTaskArtifacts).mockResolvedValue(['result'])
+  let finish!: (file: Blob) => void
+  vi.mocked(getOrganizationTaskFile).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      })
+  )
+  const save = vi.spyOn(fileExport, 'downloadBlob').mockImplementation(() => {})
+  try {
+    await renderScope()
+    await userEvent.click(
+      await screen.findByRole('combobox', { name: 'View scope' })
+    )
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Example studio' })
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Artifacts' })
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Download result' })
+    )
+    const [selection, key, signal] = vi.mocked(getOrganizationTaskFile).mock
+      .calls[0]
+    expect(selection).toMatchObject({
+      orgId: '16',
+      rowId: '24',
+      taskId: 'studio-task',
+      actorId: 12,
+      sid: 'fixture-session',
+    })
+    expect(key).toBe('result')
+    await userEvent.keyboard('{Escape}')
+    expect(signal.aborted).toBe(true)
+    await act(async () => finish(new Blob(['previous organization'])))
+    expect(save).not.toHaveBeenCalled()
+  } finally {
+    save.mockRestore()
+  }
 })

@@ -52,6 +52,8 @@ import { useAuthStore } from '@/stores/auth-store'
 import {
   getMyOrganizations,
   getOrganizationDetails,
+  getOrganizationTaskArtifacts,
+  getOrganizationTaskFile,
   getOrganizationMembers,
   removeOrganizationMember,
   projectOrganizationRequestFailure,
@@ -1231,7 +1233,7 @@ test.each([
   }
 )
 
-test.each(['directory', 'detail', 'members'] as const)(
+test.each(['directory', 'detail', 'members', 'artifacts', 'file'] as const)(
   'all %s GET failure states discard raw error references',
   async (kind) => {
     let refs: unknown[] = []
@@ -1250,6 +1252,19 @@ test.each(['directory', 'detail', 'members'] as const)(
       }
       if (kind === 'detail') {
         return getOrganizationDetails(1, 'session-1', orgId, signal)
+      }
+      const task = {
+        actorId: 1,
+        sid: 'session-1',
+        orgId,
+        rowId: '24',
+        taskId: 'studio-task',
+      }
+      if (kind === 'artifacts') {
+        return getOrganizationTaskArtifacts(task, signal)
+      }
+      if (kind === 'file') {
+        return getOrganizationTaskFile(task, 'result', signal)
       }
       return getOrganizationMembers(1, 'session-1', orgId, '0', signal)
     }
