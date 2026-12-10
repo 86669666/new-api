@@ -224,6 +224,7 @@ func TestOrganizationLifecycleDatabaseMatrix(t *testing.T) {
 			t.Run("event_rollback_and_deletion", func(t *testing.T) { testOrganizationRollback(t, organizationDatabase(t, dialect)) })
 			t.Run("concurrency", func(t *testing.T) { testOrganizationConcurrency(t, organizationDatabase(t, dialect)) })
 			t.Run("transfer_replacement_rollback", func(t *testing.T) { testOrganizationTransferRollback(t, organizationDatabase(t, dialect)) })
+			t.Run("platform_directory", func(t *testing.T) { testPlatformDirectory(t, organizationDatabase(t, dialect)) })
 			t.Run("read_permissions", func(t *testing.T) { testOrganizationReads(t, organizationDatabase(t, dialect)) })
 			t.Run("schema", func(t *testing.T) { testOrganizationSchema(t, organizationDatabase(t, dialect)) })
 			t.Run("invitation_revision_disclosure", func(t *testing.T) {
@@ -1174,4 +1175,40 @@ func organizationRowLockSnapshot(t *testing.T, db *gorm.DB, orgID int64) any {
 		require.NoError(t, db.Where("organization_id = ?", orgID).Order("id").Find(dest).Error)
 	}
 	return snapshot
+}
+
+func testPlatformDirectory(t *testing.T, f *organizationFixture) {
+	const name = "Équipe_%"
+	organizations := []Organization{
+		{ID: 51, Name: name, CreatedAt: 100, SelfDisabledAt: 2},
+		{ID: 52, Name: "équipe_%"},
+		{ID: 53, Name: "E\u0301quipe_%"},
+		{ID: 54, Name: name, PlatformDisabledAt: 2, DissolvedAt: 3},
+	}
+	require.NoError(t, DB.Create(&organizations).Error)
+	members := []OrganizationMember{{OrganizationID: 51, UserID: 1}, {OrganizationID: 51, UserID: 2, RemovedAt: 5}}
+	require.NoError(t, DB.Create(&members).Error)
+	root := f.identities[6]
+	rows, next, role, err := ReadPlatformOrganizationDirectory(t.Context(), root, name, OrganizationPage{Limit: 1})
+	require.NoError(t, err)
+	assert.Equal(t, common.RoleRootUser, role)
+	require.Equal(t, []PlatformOrganizationEntry{{ID: 51, Name: name, CreatedAt: 100, ActiveMembers: 1, SelfDisabled: true}}, rows)
+	require.NotNil(t, next)
+	assert.Equal(t, "51", *next)
+	rows, next, _, err = ReadPlatformOrganizationDirectory(t.Context(), root, name, OrganizationPage{Limit: 1, AfterID: 51})
+	require.NoError(t, err)
+	assert.Equal(t, []PlatformOrganizationEntry{{ID: 54, Name: name, PlatformDisabled: true, Dissolved: true}}, rows)
+	assert.Nil(t, next)
+	rows, _, _, err = ReadPlatformOrganizationDirectory(t.Context(), root, "", OrganizationPage{Limit: 10})
+	require.NoError(t, err)
+	assert.Len(t, rows, 4)
+	for _, role := range []int{common.RoleCommonUser, common.RoleAdminUser} {
+		actor := f.identities[0]
+		require.NoError(t, DB.Model(&User{}).Where("id = ?", actor.UserID).Update("role", role).Error)
+		rows, next, seenRole, err := ReadPlatformOrganizationDirectory(t.Context(), actor, "", OrganizationPage{Limit: 1})
+		require.ErrorIs(t, err, ErrOrganizationForbidden)
+		assert.Equal(t, role, seenRole)
+		assert.Nil(t, rows)
+		assert.Nil(t, next)
+	}
 }

@@ -53,6 +53,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/organizations/limits":                                                      accessTokenSessionRule,
 	"PUT /api/option/organization_limits":                                                accessTokenSessionRule,
 	"GET /api/organizations/:org_id/wallet":                                              accessTokenSessionRule,
+	"GET /api/platform/organizations":                                                    accessTokenSessionRule,
 	"GET /api/platform/organizations/:org_id/wallet":                                     accessTokenSessionRule,
 	"POST /api/platform/organizations/:org_id/wallet/credits":                            accessTokenSessionRule,
 	"POST /api/platform/organizations/:org_id/wallet/credits/:credit_id/reverse":         accessTokenSessionRule,

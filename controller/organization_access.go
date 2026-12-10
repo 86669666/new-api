@@ -22,6 +22,23 @@ import (
 func ListAccessibleOrganizations(c *gin.Context) {
 	serveOrganizationAccess(c, model.OrganizationAccessDiscovery)
 }
+
+// ListPlatformOrganizations reads the platform directory without adopting a member scope.
+func ListPlatformOrganizations(c *gin.Context) {
+	identity, _, page, err := organizationRequest(c, false, true, 0, false)
+	if err != nil {
+		writeOrganizationLifecycleError(c, err)
+		return
+	}
+	items, next, role, err := model.ReadPlatformOrganizationDirectory(c.Request.Context(), identity, c.Query("name"), page)
+	if err != nil {
+		writeOrganizationAccessDenial(c, identity.UserID, role, 0, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{"items": items, "next_after_id": next})
+	recordOrganizationAccessAudit(c, identity.UserID, role, 0, "organization.directory_read", "allowed", true)
+}
+
 func GetOrganizationRequestContext(c *gin.Context) {
 	serveOrganizationAccess(c, model.OrganizationAccessContext)
 }

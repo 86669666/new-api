@@ -154,6 +154,10 @@ func organizationRequest(c *gin.Context, allowProof, paged bool, bodyLimit int64
 			if !scopeQuery {
 				return identity, nil, page, model.ErrOrganizationInvalidInput
 			}
+		case "name":
+			if c.Request.Method != http.MethodGet || c.FullPath() != "/api/platform/organizations" {
+				return identity, nil, page, model.ErrOrganizationInvalidInput
+			}
 		case "after_id", "limit":
 			if !paged {
 				return identity, nil, page, model.ErrOrganizationInvalidInput

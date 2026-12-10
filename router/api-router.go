@@ -41,6 +41,7 @@ func setApiRouter(router *gin.Engine, taskPolicy *service.OrganizationTaskPolicy
 	{
 		apiRouter.GET("/organizations/limits", middleware.UserAuth(), controller.OrganizationLimitsHandler(false))
 		apiRouter.GET("/organizations", middleware.UserAuth(), controller.ListAccessibleOrganizations)
+		apiRouter.GET("/platform/organizations", middleware.RootAuth(), middleware.SearchRateLimit(), controller.ListPlatformOrganizations)
 		apiRouter.GET("/organization-context", middleware.UserAuth(), controller.GetOrganizationRequestContext)
 		apiRouter.GET("/organizations/:org_id", middleware.UserAuth(), controller.GetOrganizationAccess)
 		apiRouter.GET("/organizations/:org_id/members", middleware.UserAuth(), controller.ListOrganizationMembers)
