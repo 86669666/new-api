@@ -108,6 +108,7 @@ func ListOrganizationsForActor(i AuthSessionIdentity, p OrganizationPage) ([]Org
 // PlatformOrganizationEntry contains only directory fields. The member count is
 // an aggregate of current memberships and does not expose individual accounts.
 type PlatformOrganizationEntry struct {
+	OwnerUserID      int64  `json:"-"`
 	ID               int64  `json:"organization_id,string"`
 	Name             string `json:"name"`
 	CreatedAt        int64  `json:"created_at"`
@@ -117,10 +118,17 @@ type PlatformOrganizationEntry struct {
 	Dissolved        bool   `json:"dissolved"`
 }
 
-func ReadPlatformOrganizationDirectory(ctx context.Context, identity AuthSessionIdentity, name string, page OrganizationPage) ([]PlatformOrganizationEntry, *string, int, error) {
-	if !page.valid() {
+type PlatformOrganizationDirectoryFilter struct {
+	Name         string
+	OwnerUserID  int64 // Zero leaves the owner unrestricted.
+	IncludeOwner bool
+}
+
+func ReadPlatformOrganizationDirectory(ctx context.Context, identity AuthSessionIdentity, filter PlatformOrganizationDirectoryFilter, page OrganizationPage) ([]PlatformOrganizationEntry, *string, int, error) {
+	if !page.valid() || filter.OwnerUserID < 0 {
 		return nil, nil, 0, ErrOrganizationInvalidInput
 	}
+	name := filter.Name
 	if name != "" {
 		var err error
 		name, err = organizationName(name)
@@ -155,10 +163,17 @@ func ReadPlatformOrganizationDirectory(ctx context.Context, identity AuthSession
 				query = query.Where("name COLLATE BINARY = ?", name)
 			}
 		}
-		err := query.Select(`organizations.id, name, created_at,
+		if filter.OwnerUserID > 0 {
+			query = query.Where("organizations.owner_user_id = ?", filter.OwnerUserID)
+		}
+		fields := `organizations.id, name, created_at,
 			self_disabled_at <> 0 AS self_disabled, platform_disabled_at <> 0 AS platform_disabled,
 			dissolved_at <> 0 AS dissolved, (SELECT COUNT(*) FROM organization_members
-			WHERE organization_id = organizations.id AND removed_at = 0) AS active_members`).
+			WHERE organization_id = organizations.id AND removed_at = 0) AS active_members`
+		if filter.IncludeOwner {
+			fields += ", organizations.owner_user_id"
+		}
+		err := query.Select(fields).
 			Order("organizations.id").Limit(page.Limit + 1).Scan(&items).Error
 		if err != nil {
 			return err

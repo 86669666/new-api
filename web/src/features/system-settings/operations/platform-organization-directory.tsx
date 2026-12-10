@@ -32,6 +32,7 @@ const directoryPage = z.object({
   items: z.array(
     z.object({
       organization_id: organizationId,
+      owner_user_id: organizationId.nullable(),
       name: z.string(),
       active_members: z.number().int().nonnegative(),
       created_at: z.number().int(),
@@ -55,16 +56,36 @@ export function PlatformOrganizationDirectorySection() {
 function Directory({ userId, sid }: ExpectedAuthIdentity) {
   const { t, i18n } = useTranslation()
   const [draft, setDraft] = useState('')
+  const [ownerDraft, setOwnerDraft] = useState('')
   const [name, setName] = useState('')
+  const [owner, setOwner] = useState('')
+  const invalidOwner =
+    ownerDraft !== '' &&
+    (ownerDraft.length > 19 ||
+      /[^0-9]/.test(ownerDraft) ||
+      !organizationId.safeParse(ownerDraft).success)
   const [cursors, setCursors] = useState(['0'])
   const after = cursors.at(-1) ?? '0'
   const query = useQuery({
-    queryKey: ['organizations', userId, sid, 'platform-directory', name, after],
+    queryKey: [
+      'organizations',
+      userId,
+      sid,
+      'platform-directory',
+      name,
+      owner,
+      after,
+    ],
     queryFn: async ({ signal }) => {
       try {
         const response = await api.get('/api/platform/organizations', {
           ...organizationRequestOptions({ userId, sid }, signal),
-          params: { ...(name && { name }), after_id: after },
+          params: {
+            include_owner: true,
+            ...(name && { name }),
+            ...(owner && { owner_user_id: owner }),
+            after_id: after,
+          },
         })
         if (response.data.success === true) {
           return directoryPage.parse(response.data.data)
@@ -102,6 +123,7 @@ function Directory({ userId, sid }: ExpectedAuthIdentity) {
           <TableRow>
             <TableHead>{t('Organization ID')}</TableHead>
             <TableHead>{t('Name')}</TableHead>
+            <TableHead>{t('Owner user ID')}</TableHead>
             <TableHead>{t('Status')}</TableHead>
             <TableHead>{t('Active members')}</TableHead>
             <TableHead>{t('Created At')}</TableHead>
@@ -113,6 +135,15 @@ function Directory({ userId, sid }: ExpectedAuthIdentity) {
               <TableCell>{row.organization_id}</TableCell>
               <TableCell className='max-w-xs break-words whitespace-normal'>
                 {row.name}
+              </TableCell>
+              <TableCell>
+                {row.owner_user_id === null && t('Owner ID unavailable')}
+                {row.owner_user_id !== null &&
+                  (row.dissolved
+                    ? t('Owner at dissolution: {{id}}', {
+                        id: row.owner_user_id,
+                      })
+                    : row.owner_user_id)}
               </TableCell>
               <TableCell>
                 {[
@@ -134,10 +165,14 @@ function Directory({ userId, sid }: ExpectedAuthIdentity) {
   return (
     <div className='space-y-4'>
       <form
-        className='flex max-w-xl items-end gap-2'
+        className='flex flex-wrap items-end gap-2'
         onSubmit={(event) => {
           event.preventDefault()
-          if (draft === name && after === '0') void query.refetch()
+          if (invalidOwner) return
+          if (draft === name && ownerDraft === owner && after === '0') {
+            void query.refetch()
+          }
+          setOwner(ownerDraft)
           setName(draft)
           setCursors(['0'])
         }}
@@ -150,7 +185,27 @@ function Directory({ userId, sid }: ExpectedAuthIdentity) {
             onChange={(event) => setDraft(event.target.value)}
           />
         </div>
-        <Button type='submit'>{t('Search')}</Button>
+        <div className='min-w-36 flex-1 space-y-2'>
+          <Label htmlFor='directory-owner'>{t('Owner user ID')}</Label>
+          <Input
+            id='directory-owner'
+            inputMode='numeric'
+            value={ownerDraft}
+            onChange={(event) => setOwnerDraft(event.target.value)}
+            aria-invalid={invalidOwner}
+            aria-describedby={
+              invalidOwner ? 'directory-owner-error' : undefined
+            }
+          />
+          {invalidOwner && (
+            <p id='directory-owner-error' className='text-destructive text-sm'>
+              {t('Enter a valid user ID')}
+            </p>
+          )}
+        </div>
+        <Button type='submit' disabled={invalidOwner}>
+          {t('Search')}
+        </Button>
       </form>
       {content}
       {(cursors.length > 1 || next) && (

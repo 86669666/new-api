@@ -30,12 +30,47 @@ func ListPlatformOrganizations(c *gin.Context) {
 		writeOrganizationLifecycleError(c, err)
 		return
 	}
-	items, next, role, err := model.ReadPlatformOrganizationDirectory(c.Request.Context(), identity, c.Query("name"), page)
+	filter := model.PlatformOrganizationDirectoryFilter{Name: c.Query("name")}
+	if raw, present := c.GetQueryArray("owner_user_id"); present {
+		ownerID, valid := middleware.ParseOrganizationDecimal(raw[0])
+		if !valid || ownerID == 0 {
+			writeOrganizationLifecycleError(c, model.ErrOrganizationInvalidInput)
+			return
+		}
+		filter.OwnerUserID = ownerID
+	}
+	if raw, present := c.GetQueryArray("include_owner"); present {
+		switch raw[0] {
+		case "true":
+			filter.IncludeOwner = true
+		case "false":
+		default:
+			writeOrganizationLifecycleError(c, model.ErrOrganizationInvalidInput)
+			return
+		}
+	}
+	items, next, role, err := model.ReadPlatformOrganizationDirectory(c.Request.Context(), identity, filter, page)
 	if err != nil {
 		writeOrganizationAccessDenial(c, identity.UserID, role, 0, err)
 		return
 	}
-	common.ApiSuccess(c, gin.H{"items": items, "next_after_id": next})
+	var projected any = items
+	if filter.IncludeOwner {
+		type ownerEntry struct {
+			model.PlatformOrganizationEntry
+			OwnerID *string `json:"owner_user_id"`
+		}
+		rows := make([]ownerEntry, len(items))
+		for i, item := range items {
+			rows[i].PlatformOrganizationEntry = item
+			if item.OwnerUserID > 0 {
+				id := strconv.FormatInt(item.OwnerUserID, 10)
+				rows[i].OwnerID = &id
+			}
+		}
+		projected = rows
+	}
+	common.ApiSuccess(c, gin.H{"items": projected, "next_after_id": next})
 	recordOrganizationAccessAudit(c, identity.UserID, role, 0, "organization.directory_read", "allowed", true)
 }
 
