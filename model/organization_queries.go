@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/QuantumNous/new-api/common"
+	"strconv"
 
 	"gorm.io/gorm"
 )
@@ -103,6 +104,79 @@ func ListOrganizationsForActor(i AuthSessionIdentity, p OrganizationPage) ([]Org
 	})
 	return result, err
 }
+
+// PlatformOrganizationEntry contains only directory fields. The member count is
+// an aggregate of current memberships and does not expose individual accounts.
+type PlatformOrganizationEntry struct {
+	ID               int64  `json:"organization_id,string"`
+	Name             string `json:"name"`
+	CreatedAt        int64  `json:"created_at"`
+	ActiveMembers    int64  `json:"active_members"`
+	SelfDisabled     bool   `json:"self_disabled"`
+	PlatformDisabled bool   `json:"platform_disabled"`
+	Dissolved        bool   `json:"dissolved"`
+}
+
+func ReadPlatformOrganizationDirectory(ctx context.Context, identity AuthSessionIdentity, name string, page OrganizationPage) ([]PlatformOrganizationEntry, *string, int, error) {
+	if !page.valid() {
+		return nil, nil, 0, ErrOrganizationInvalidInput
+	}
+	if name != "" {
+		var err error
+		name, err = organizationName(name)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+	}
+	items := make([]PlatformOrganizationEntry, 0)
+	var role int
+	err := DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if _, err := validateOrganizationIdentity(tx, identity, organizationNow().Unix()); err != nil {
+			return err
+		}
+		var actor User
+		if err := lockForUpdate(tx).Select("role").First(&actor, identity.UserID).Error; err != nil {
+			return err
+		}
+		role = actor.Role
+		if role != common.RoleRootUser {
+			return ErrOrganizationForbidden
+		}
+		query := tx.Model(&Organization{}).Where("organizations.id > ?", page.AfterID)
+		if name != "" {
+			// Use byte equality so deployment collation cannot change which
+			// organizations appear on a filtered page.
+			switch tx.Dialector.Name() {
+			case "mysql":
+				query = query.Where("CAST(name AS BINARY) = CAST(? AS BINARY)", name)
+			case "postgres":
+				query = query.Where(`name COLLATE "C" = ?`, name)
+			default: // SQLite
+				query = query.Where("name COLLATE BINARY = ?", name)
+			}
+		}
+		err := query.Select(`organizations.id, name, created_at,
+			self_disabled_at <> 0 AS self_disabled, platform_disabled_at <> 0 AS platform_disabled,
+			dissolved_at <> 0 AS dissolved, (SELECT COUNT(*) FROM organization_members
+			WHERE organization_id = organizations.id AND removed_at = 0) AS active_members`).
+			Order("organizations.id").Limit(page.Limit + 1).Scan(&items).Error
+		if err != nil {
+			return err
+		}
+		_, err = validateOrganizationIdentity(tx, identity, organizationNow().Unix())
+		return err
+	})
+	if err != nil {
+		return nil, nil, role, err
+	}
+	if len(items) > page.Limit {
+		items = items[:page.Limit]
+		cursor := strconv.FormatInt(items[len(items)-1].ID, 10)
+		return items, &cursor, role, nil
+	}
+	return items, nil, role, nil
+}
+
 func ListOrganizationMembersForActor(i AuthSessionIdentity, orgID int64, p OrganizationPage) ([]OrganizationMemberView, error) {
 	if !p.valid() {
 		return nil, ErrOrganizationInvalidInput

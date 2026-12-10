@@ -81,9 +81,12 @@ export function OperationsSettings() {
   ]
   // The organization operation rotates the session and clears the settings cache.
   // Its form reads the platform state API directly and must survive that rotation.
-  if (section === 'organization-state') {
+  if (
+    section === 'organization-state' ||
+    section === 'organization-directory'
+  ) {
     return (
-      <SettingsPageFrame title={t('Organization state')}>
+      <SettingsPageFrame title={t(getOperationsSectionMeta(section).titleKey)}>
         {getOperationsSectionContent(
           section,
           defaultOperationsSettings,

@@ -32,7 +32,9 @@ import { createInstance, type i18n } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 
+import { PlatformOrganizationDirectorySection } from '@/features/system-settings/operations/platform-organization-directory'
 import { api } from '@/lib/api'
+import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { MyOrganizationsCard } from '../my-organizations-card'
@@ -101,12 +103,10 @@ function page(names: string[], next: string | null = null) {
   }
 }
 
-function show() {
+function show(component = <MyOrganizationsCard />) {
   render(
     <I18nextProvider i18n={language}>
-      <QueryClientProvider client={client}>
-        <MyOrganizationsCard />
-      </QueryClientProvider>
+      <QueryClientProvider client={client}>{component}</QueryClientProvider>
     </I18nextProvider>
   )
 }
@@ -390,4 +390,43 @@ test('audit: long Chinese and unspaced English names retain wrapping and row ref
     expect(text).toHaveClass('min-w-0', 'break-all')
     expect(text.closest('li')).toHaveClass('min-w-0', 'flex-wrap')
   }
+})
+
+test('a new platform name search starts at the first page; leaving Root clears the directory', async () => {
+  login(6, 'root-session', ROLE.SUPER_ADMIN)
+  handler = async (config) => {
+    const after = config.params.after_id
+    const name =
+      config.params.name ?? (after === '0' ? 'First studio' : 'Last studio')
+    return response(config, {
+      success: true,
+      data: {
+        items: [
+          {
+            organization_id: after === '0' ? '10' : '20',
+            name,
+            created_at: 1,
+            active_members: 2,
+            self_disabled: false,
+            platform_disabled: after !== '0',
+            dissolved: false,
+          },
+        ],
+        next_after_id: after === '0' && !config.params.name ? '10' : null,
+      },
+    })
+  }
+  show(<PlatformOrganizationDirectorySection />)
+  expect(await screen.findByText('First studio')).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+  expect(await screen.findByText('Last studio')).toBeVisible()
+  expect(screen.getByText('Disabled by platform')).toBeVisible()
+  const exact = '\uFEFFAmber'
+  await userEvent.type(screen.getByLabelText('Exact organization name'), exact)
+  await userEvent.click(screen.getByRole('button', { name: 'Search' }))
+  expect(await screen.findByRole('cell', { name: 'Amber' })).toBeVisible()
+  expect(calls.at(-1)?.params).toMatchObject({ name: exact, after_id: '0' })
+  expect(screen.queryByText('Last studio')).not.toBeInTheDocument()
+  act(() => login(1))
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
 })

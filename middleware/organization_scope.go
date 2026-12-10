@@ -206,7 +206,7 @@ func OrganizationSelectionBoundary() gin.HandlerFunc {
 		}
 		if c.Request.Method == http.MethodGet {
 			switch c.FullPath() {
-			case "/api/organizations":
+			case "/api/organizations", "/api/platform/organizations":
 				isAccess, discovery = true, true
 			case "/api/organization-context":
 				isAccess = true
