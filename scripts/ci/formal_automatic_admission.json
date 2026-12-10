@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "4b848316434d7415a9cc287a66a304183b76d921",
-    "candidate_sha": "5ca51c8d2f5205cb8014ec857474aa0ba4cb42a6",
-    "candidate_tree": "5e01c478cda85ad7dbafe11f1b2710eb4ad7d871",
-    "check_id": 143743830986,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 46955625601,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "09d34a5f02f4e0ea28d74fc0d3b4bc16f2ce5136",
-    "native_attempt": 2,
-    "native_job": 143744267922,
-    "proof_sha256": "48dbfddb5330a9256106285a4bec93775456146dc160746f8d96b27afd76d7ad",
-    "pull_number": 292
-  },
-  "archive": {
-    "bytes": 91149,
-    "commit": "eb88dded1450799e3cb32a6cf36f19580e0789ea",
-    "path": "preparation/pr293-b5037a8d-reviewed-root-state.zip",
-    "sha256": "64abc59062c3e13b0149dcdafee1df87539fca9ac21698d264694885fc2a312e"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v9",
-  "expires_at": 1796256191,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 46979347162,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "dda5acbd2ff4b7ef2a0953852a56b55f",
-  "not_before": 1796248931,
-  "review": {
-    "authority": "Independent Codex reviewer /root/review",
-    "scope": "Issue 11 known-organization Root console. Verified target, separate confirmation and factor for disable/enable, real member visibility, fresh state readback.",
-    "sha256": "bdc2f4351201f8a9f4cbee8e905deb14a6bb84c42f5a5114834415b1d0c0b3d8",
-    "source": "Independent single-parent candidate review b5037a8d8bae0b0273bb86eabbb7410a2df37d05"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "09d34a5f02f4e0ea28d74fc0d3b4bc16f2ce5136",
     "candidate_sha": "b5037a8d8bae0b0273bb86eabbb7410a2df37d05",
     "candidate_tree": "887702c7e52dc9afaf64bc7dee532a6569b9937d",
-    "changed_files": 15,
-    "premerge_sha": "dd329570fcd07676fed176efcdaf3820dbddec9f",
+    "check_id": 143824689941,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 46979347162,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "9d12f0d4387d153dd153f156eab86cab4b7767b8",
+    "native_attempt": 2,
+    "native_job": 143825073945,
+    "proof_sha256": "a25cdff1e5df1417f6661597bcd31a6d1c13c3dfb8b33a933714ec2042f0a803",
     "pull_number": 293
+  },
+  "archive": {
+    "bytes": 52136,
+    "commit": "7da29ac2d8981d624618f1162a2935f8b8d5e1af",
+    "path": "preparation/pr294-eb07996c-reviewed-directory.zip",
+    "sha256": "51bbb87dba4a4e78f42c17d46d1f0a13a64604a191f357dd847aa8bcab5dd254"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v10",
+  "expires_at": 1796931889,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 48606190859,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "0f44601aae5e4cc5395bbee568dfbda5",
+  "not_before": 1796924629,
+  "review": {
+    "authority": "Independent Codex reviewer /root/review",
+    "scope": "Issue 11 Root directory: exact-name search, keyset pages, minimal fields, current role, three SQL engines, Chrome, HTTP denial, audit and access logging.",
+    "sha256": "d1a35a12e7562c786e283f67836af9951067167f63633e9d9c17b883aa88b5d9",
+    "source": "Independent single-parent candidate review eb07996c1ae98d2ee85e0137f8a35550e8e2cad8"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "9d12f0d4387d153dd153f156eab86cab4b7767b8",
+    "candidate_sha": "eb07996c1ae98d2ee85e0137f8a35550e8e2cad8",
+    "candidate_tree": "b3926e6b2603488d15aac06fe3fec81ea2b17d28",
+    "changed_files": 19,
+    "premerge_sha": "6e11aee77d2b306da8a4c0141dc4a26702b26f35",
+    "pull_number": 294
   }
 }
