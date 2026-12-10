@@ -16935,7 +16935,7 @@
     "/api/platform/organizations": {
       "get": {
         "operationId": "listPlatformOrganizations",
-        "summary": "List or find organizations by exact name",
+        "summary": "List organizations or find them by exact name and owner user ID",
         "tags": [
           "Organizations"
         ],
@@ -16944,7 +16944,7 @@
             "DashboardJWT": []
           }
         ],
-        "description": "A live platform Root dashboard session can browse all organizations, including disabled and dissolved organizations. Optional complete trimmed organization name uses UTF-8 byte equality. Ordered by ascending organization ID. Active member count excludes removed memberships. Successful page reads create a best-effort security audit event without recording search terms or results.",
+        "description": "A live platform Root dashboard session can browse all organizations, including disabled and dissolved organizations. Optional complete trimmed organization name uses UTF-8 byte equality. Ordered by ascending organization ID. Active member count excludes removed memberships. Successful page reads create a best-effort security audit event without recording search terms or results. An optional exact owner user ID filter intersects the name filter. Each page reflects ownership at read time. The recorded owner changes on accepted transfer and is retained on dissolution. Filtering is independent of returning the owner.",
         "parameters": [
           {
             "name": "X-Organization-Id",
@@ -16985,6 +16985,29 @@
               "maxLength": 64
             },
             "description": "Full organization name; absent or empty browses all names."
+          },
+          {
+            "name": "owner_user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OrganizationLifecycleID"
+            },
+            "description": "Canonical positive decimal account ID. Omit for all owners. Empty, repeated or malformed values are invalid. An unknown ID returns an empty page."
+          },
+          {
+            "name": "include_owner",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "default": "false"
+            },
+            "description": "Only the literal true adds owner_user_id to every row. Omission or false returns the original seven fields, including when filtering by owner_user_id."
           }
         ],
         "responses": {
@@ -17054,6 +17077,15 @@
                               },
                               "dissolved": {
                                 "type": "boolean"
+                              },
+                              "owner_user_id": {
+                                "type": "string",
+                                "pattern": "^(?:[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]|9223372036854775807)$",
+                                "x-int64-maximum": "9223372036854775807",
+                                "maxLength": 19,
+                                "x-maximum-decimal-value": "9223372036854775807",
+                                "nullable": true,
+                                "description": "Recorded owner account ID, or null when unavailable. On a dissolved organization this identifies the owner at dissolution."
                               }
                             },
                             "required": [
@@ -17065,7 +17097,26 @@
                               "platform_disabled",
                               "dissolved"
                             ]
-                          }
+                          },
+                          "description": "Rows on a page use the same projection. Empty pages are valid for both projections.",
+                          "anyOf": [
+                            {
+                              "items": {
+                                "not": {
+                                  "required": [
+                                    "owner_user_id"
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "items": {
+                                "required": [
+                                  "owner_user_id"
+                                ]
+                              }
+                            }
+                          ]
                         },
                         "next_after_id": {
                           "type": "string",

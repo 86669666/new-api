@@ -1180,32 +1180,48 @@ func organizationRowLockSnapshot(t *testing.T, db *gorm.DB, orgID int64) any {
 func testPlatformDirectory(t *testing.T, f *organizationFixture) {
 	const name = "Équipe_%"
 	organizations := []Organization{
-		{ID: 51, Name: name, CreatedAt: 100, SelfDisabledAt: 2},
-		{ID: 52, Name: "équipe_%"},
-		{ID: 53, Name: "E\u0301quipe_%"},
-		{ID: 54, Name: name, PlatformDisabledAt: 2, DissolvedAt: 3},
+		{ID: 51, Name: name, CreatedByUserID: 2, OwnerUserID: 1, CreatedAt: 100, SelfDisabledAt: 2},
+		{ID: 52, OwnerUserID: 2, Name: "équipe_%"},
+		{ID: 53, Name: "E\u0301quipe_%", OwnerUserID: 1},
+		{ID: 54, OwnerUserID: 1, Name: name, PlatformDisabledAt: 2, DissolvedAt: 3},
+		{ID: 55, Name: name, OwnerUserID: 3},
 	}
 	require.NoError(t, DB.Create(&organizations).Error)
 	members := []OrganizationMember{{OrganizationID: 51, UserID: 1}, {OrganizationID: 51, UserID: 2, RemovedAt: 5}}
 	require.NoError(t, DB.Create(&members).Error)
 	root := f.identities[6]
-	rows, next, role, err := ReadPlatformOrganizationDirectory(t.Context(), root, name, OrganizationPage{Limit: 1})
+	rows, next, role, err := ReadPlatformOrganizationDirectory(t.Context(), root, PlatformOrganizationDirectoryFilter{Name: name}, OrganizationPage{Limit: 1})
 	require.NoError(t, err)
 	assert.Equal(t, common.RoleRootUser, role)
 	require.Equal(t, []PlatformOrganizationEntry{{ID: 51, Name: name, CreatedAt: 100, ActiveMembers: 1, SelfDisabled: true}}, rows)
 	require.NotNil(t, next)
 	assert.Equal(t, "51", *next)
-	rows, next, _, err = ReadPlatformOrganizationDirectory(t.Context(), root, name, OrganizationPage{Limit: 1, AfterID: 51})
+	rows, next, _, err = ReadPlatformOrganizationDirectory(t.Context(), root, PlatformOrganizationDirectoryFilter{Name: name}, OrganizationPage{Limit: 1, AfterID: 51})
 	require.NoError(t, err)
 	assert.Equal(t, []PlatformOrganizationEntry{{ID: 54, Name: name, PlatformDisabled: true, Dissolved: true}}, rows)
-	assert.Nil(t, next)
-	rows, _, _, err = ReadPlatformOrganizationDirectory(t.Context(), root, "", OrganizationPage{Limit: 10})
+	require.NotNil(t, next)
+	assert.Equal(t, "54", *next)
+	rows, _, _, err = ReadPlatformOrganizationDirectory(t.Context(), root, PlatformOrganizationDirectoryFilter{}, OrganizationPage{Limit: 10})
 	require.NoError(t, err)
-	assert.Len(t, rows, 4)
+	assert.Len(t, rows, 5)
+	filter := PlatformOrganizationDirectoryFilter{Name: name, OwnerUserID: 1, IncludeOwner: true}
+	rows, next, _, err = ReadPlatformOrganizationDirectory(t.Context(), root, filter, OrganizationPage{Limit: 1})
+	require.NoError(t, err)
+	require.Equal(t, []PlatformOrganizationEntry{{ID: 51, Name: name, OwnerUserID: 1, CreatedAt: 100, ActiveMembers: 1, SelfDisabled: true}}, rows)
+	require.NotNil(t, next)
+	assert.Equal(t, "51", *next)
+	rows, next, _, err = ReadPlatformOrganizationDirectory(t.Context(), root, filter, OrganizationPage{Limit: 1, AfterID: 51})
+	require.NoError(t, err)
+	require.Equal(t, []PlatformOrganizationEntry{{ID: 54, Name: name, OwnerUserID: 1, PlatformDisabled: true, Dissolved: true}}, rows)
+	assert.Nil(t, next)
+	rows, next, _, err = ReadPlatformOrganizationDirectory(t.Context(), root, PlatformOrganizationDirectoryFilter{OwnerUserID: 2}, OrganizationPage{Limit: 10})
+	require.NoError(t, err)
+	assert.Equal(t, []PlatformOrganizationEntry{{ID: 52, Name: "équipe_%"}}, rows)
+	assert.Nil(t, next)
 	for _, role := range []int{common.RoleCommonUser, common.RoleAdminUser} {
 		actor := f.identities[0]
 		require.NoError(t, DB.Model(&User{}).Where("id = ?", actor.UserID).Update("role", role).Error)
-		rows, next, seenRole, err := ReadPlatformOrganizationDirectory(t.Context(), actor, "", OrganizationPage{Limit: 1})
+		rows, next, seenRole, err := ReadPlatformOrganizationDirectory(t.Context(), actor, PlatformOrganizationDirectoryFilter{OwnerUserID: 1, IncludeOwner: true}, OrganizationPage{Limit: 1})
 		require.ErrorIs(t, err, ErrOrganizationForbidden)
 		assert.Equal(t, role, seenRole)
 		assert.Nil(t, rows)

@@ -404,6 +404,7 @@ test('a new platform name search starts at the first page; leaving Root clears t
         items: [
           {
             organization_id: after === '0' ? '10' : '20',
+            owner_user_id: '9007199254740993',
             name,
             created_at: 1,
             active_members: 2,
@@ -421,11 +422,23 @@ test('a new platform name search starts at the first page; leaving Root clears t
   await userEvent.click(screen.getByRole('button', { name: 'Next' }))
   expect(await screen.findByText('Last studio')).toBeVisible()
   expect(screen.getByText('Disabled by platform')).toBeVisible()
+  const owner = screen.getByLabelText('Owner user ID')
+  await userEvent.type(owner, 'abc')
+  expect(screen.getByRole('button', { name: 'Search' })).toBeDisabled()
+  expect(screen.getByText('Enter a valid user ID')).toBeVisible()
+  expect(screen.getByText('Last studio')).toBeVisible()
+  await userEvent.clear(owner)
+  await userEvent.type(owner, '9007199254740993')
   const exact = '\uFEFFAmber'
   await userEvent.type(screen.getByLabelText('Exact organization name'), exact)
   await userEvent.click(screen.getByRole('button', { name: 'Search' }))
   expect(await screen.findByRole('cell', { name: 'Amber' })).toBeVisible()
-  expect(calls.at(-1)?.params).toMatchObject({ name: exact, after_id: '0' })
+  expect(calls.at(-1)?.params).toMatchObject({
+    name: exact,
+    owner_user_id: '9007199254740993',
+    include_owner: true,
+    after_id: '0',
+  })
   expect(screen.queryByText('Last studio')).not.toBeInTheDocument()
   act(() => login(1))
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
