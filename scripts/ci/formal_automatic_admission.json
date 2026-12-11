@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "b2e90387f32a52c0273a38e58eadff3e851db601",
-    "candidate_sha": "6cf7a2382194d44390b94d103c6e752ddd5b9e36",
-    "candidate_tree": "4eeda4f1846e7cdf27e913a154a1527aa2df1786",
-    "check_id": 149650257298,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 48684766010,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "771445d39219663740a5ebc931b0f3b3c4e795db",
-    "native_attempt": 2,
-    "native_job": 149650499663,
-    "proof_sha256": "2fbf29840c986e3288e4582aeef1196772a6761d08b4a617f4e4c2f347032554",
-    "pull_number": 296
-  },
-  "archive": {
-    "bytes": 41630,
-    "commit": "5d274df408c323223d08e3d570acdf478e4bdf40",
-    "path": "preparation/pr297-722581bb-reviewed-web-format-r2.zip",
-    "sha256": "3f82ee723a187eaa88015f6784392f161fcf924eb886e6523ec7ea2023750fb9"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v13",
-  "expires_at": 1796978935,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 48730054630,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "a85ca07c43f1ac547a7d0e95f54cb046",
-  "not_before": 1796971675,
-  "review": {
-    "authority": "Independent Codex reviewer /root/review",
-    "scope": "Issue 4: protected format of 21 files and 8 prompt lint fixes; format, lint, typecheck, build, attachment/retry and speech tests.",
-    "sha256": "03fb91b5a87281daad947e35d3f981260603d4186cabc4c69b84b09dc8d25d6f",
-    "source": "Independent single-parent candidate review 722581bbd262f364e8528c3df9b9d8ee4d23125d"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "771445d39219663740a5ebc931b0f3b3c4e795db",
     "candidate_sha": "722581bbd262f364e8528c3df9b9d8ee4d23125d",
     "candidate_tree": "9a4808fd29064bcb1a189084456e603d73aa0909",
-    "changed_files": 21,
-    "premerge_sha": "f8deff72eeef43bdaf35b199c7721f057c4be747",
+    "check_id": 149802800507,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 48730054630,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "545e566eb881bb137bd04fbaa55b685082d62281",
+    "native_attempt": 2,
+    "native_job": 149802973714,
+    "proof_sha256": "3284cd64cfed022e37118de2aaecc4cb84561cf18077dca27bf474e05b8f2876",
     "pull_number": 297
+  },
+  "archive": {
+    "bytes": 73713,
+    "commit": "cc88ecd2ed4d5bb8d57be9d70b672cfc5e1be251",
+    "path": "preparation/pr298-3187c233-reviewed-type-imports.zip",
+    "sha256": "49f8a2f17c57c90fbecb9ecb2fb9e27eded18e0087cbe4bf718bcc62e05446d3"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v14",
+  "expires_at": 1796982576,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 48738364530,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "a00ca1cc08742bfa04240953d41bbd1f",
+  "not_before": 1796975316,
+  "review": {
+    "authority": "Independent Codex reviewer /root/review",
+    "scope": "Issue 4: 49 explicit type imports in 47 files. Identical emitted modules and production assets, protected headers, scoped lint, typecheck and format.",
+    "sha256": "6d3791b4248fae46060f9e715fae6075957d3f0688efa413bc900713a791e04c",
+    "source": "Independent single-parent candidate review 3187c2333f3fd3176164aea52231faa21d4d25f8"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "545e566eb881bb137bd04fbaa55b685082d62281",
+    "candidate_sha": "3187c2333f3fd3176164aea52231faa21d4d25f8",
+    "candidate_tree": "34eccc4b78ffd6da3b4f805934ccd00b38e13809",
+    "changed_files": 47,
+    "premerge_sha": "cd73f6b3cc3c0972bec3d4e0547d7477b609d333",
+    "pull_number": 298
   }
 }
