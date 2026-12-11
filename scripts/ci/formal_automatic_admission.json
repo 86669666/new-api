@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "eb6a7b1f4bc7952e694dd4147ca78fea57c6285e",
-    "candidate_sha": "8bf00c2bef7601665e514a8ec20ccc22752672af",
-    "candidate_tree": "7c3c45f00cc5304f3723da44ed1bc63fa7f217b6",
-    "check_id": 149842543788,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 48742518218,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "5b28c6f452ac1faf6ad567b5d040dee9f42c7522",
-    "native_attempt": 2,
-    "native_job": 149842744279,
-    "proof_sha256": "5806a96c45350176686a4fc05be0f0ba73444d1eab652298d28bacf8aa03f48e",
-    "pull_number": 299
-  },
-  "archive": {
-    "bytes": 38128,
-    "commit": "3d90baf622705f85f50198cc43597919d70fd10b",
-    "path": "preparation/pr300-4993a398-reviewed-string-replace.zip",
-    "sha256": "7cabd2a8518d2ef0d0efbe0b39b5e0c8c5e2a52ae951b1077ead6590a80de667"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v16",
-  "expires_at": 1796986246,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 48747279533,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "a5cc903f48de155323fe185c1e036c94",
-  "not_before": 1796978986,
-  "review": {
-    "authority": "Independent Codex reviewer /root/review",
-    "scope": "Issue 4: 15 lint fixes in five files; browser support, auth formatting, status ranges, preview/CSS and rendered curl samples checked.",
-    "sha256": "fde714e80a57bf8b35e7abe33c69d1e97f87aa328f698bcd7e3eb3410e468e4f",
-    "source": "Independent single-parent candidate review 4993a3984636273c4a59d667e1ad00a49be24f87"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "5b28c6f452ac1faf6ad567b5d040dee9f42c7522",
     "candidate_sha": "4993a3984636273c4a59d667e1ad00a49be24f87",
     "candidate_tree": "95fef05cb9eda4582c181acb91270f5c5a9d8edb",
-    "changed_files": 5,
-    "premerge_sha": "e3ac8f874dbadc094fdfd2ac32cf8446dc3a61da",
+    "check_id": 149860535706,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 48747279533,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "1e240d70901f41ea93d9f7bf1c307f58fd90a785",
+    "native_attempt": 2,
+    "native_job": 149860736905,
+    "proof_sha256": "3f4a8bc747863615008378b97f191b10dc0f7251187a5e49df6284ae72c1c498",
     "pull_number": 300
+  },
+  "archive": {
+    "bytes": 106165,
+    "commit": "0b288f1ff1a8007e5e899addc191092a4392c552",
+    "path": "preparation/pr301-9b1dc1b9-reviewed-home-keys.zip",
+    "sha256": "2b13a022842fd764851187342d0012b14cdd93d1984fbfe3a5b9b37eef0b341a"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v17",
+  "expires_at": 1796988004,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 48752162052,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "c392b3c24ff7a4075162d0cdb7db42ee",
+  "not_before": 1796980744,
+  "review": {
+    "authority": "Independent Codex reviewer /root/review",
+    "scope": "Issue 4: 14 list keys and a tab button type; four Chrome demo tabs, cycle, fade, reduced motion and repeated component identities checked.",
+    "sha256": "460dddab7507a9c61ad5c5bf141669a18be2cf8f85bf05261f410318999af859",
+    "source": "Independent single-parent candidate review 9b1dc1b91866a763f310c9e1c38316a4a9292e4c"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "1e240d70901f41ea93d9f7bf1c307f58fd90a785",
+    "candidate_sha": "9b1dc1b91866a763f310c9e1c38316a4a9292e4c",
+    "candidate_tree": "437122ca2344e3857a906bd4f5616704b6593d16",
+    "changed_files": 3,
+    "premerge_sha": "7a15b9a91a08c9120cd46465d3184dc420dbe54d",
+    "pull_number": 301
   }
 }
