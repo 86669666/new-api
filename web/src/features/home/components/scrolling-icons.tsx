@@ -37,6 +37,15 @@ export function ScrollingIcons({
   const animationClass =
     direction === 'up' ? 'animate-scroll-up' : 'animate-scroll-down'
 
+  // Equal names have no separate identity in the input. Number only copies
+  // of that name so inserting or moving a different icon preserves its cards.
+  const copies = new Map<string, number>()
+  const cards = icons.map((name) => {
+    const copy = copies.get(name) ?? 0
+    copies.set(name, copy + 1)
+    return { name, key: `${name}:${copy}` }
+  })
+
   return (
     <div
       className={cn(
@@ -46,14 +55,17 @@ export function ScrollingIcons({
     >
       <div className={cn('flex flex-col gap-5', animationClass)}>
         {/* First set */}
-        {icons.map((iconName, i) => (
-          <IconCard key={`${direction}-1-${i}`} iconName={iconName} />
+        {cards.map((card) => (
+          <IconCard
+            key={`${direction}-original-${card.key}`}
+            iconName={card.name}
+          />
         ))}
         {/* Duplicate set for seamless loop */}
-        {icons.map((iconName, i) => (
+        {cards.map((card) => (
           <IconCard
-            key={`${direction}-2-${i}`}
-            iconName={iconName}
+            key={`${direction}-repeat-${card.key}`}
+            iconName={card.name}
             className='aria-hidden'
           />
         ))}

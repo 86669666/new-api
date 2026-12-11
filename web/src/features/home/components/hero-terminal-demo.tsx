@@ -28,8 +28,8 @@ interface ApiDemoConfig {
   method: 'POST' | 'GET'
   endpoint: string
   headers: string[]
-  request: string[]
-  response: string[]
+  request: Record<string, string>
+  response: Record<string, string>
   responseHighlights: string[]
   tokens: number
   latency: number
@@ -77,18 +77,18 @@ const API_DEMOS: ApiDemoConfig[] = [
     method: 'POST',
     endpoint: '/v1/chat/completions',
     headers: ['"Authorization: Bearer sk-••••"'],
-    request: [
-      '"model": "your-model",',
-      '"messages": [',
-      '  { "role": "user", "content": "..." }',
-      ']',
-    ],
-    response: [
-      '{',
-      '  "choices": [{ "message": { "content": <text> } }],',
-      '  "usage": { "total_tokens": <tokens> }',
-      '}',
-    ],
+    request: {
+      model: '"model": "your-model",',
+      messages: '"messages": [',
+      userMessage: '  { "role": "user", "content": "..." }',
+      endMessages: ']',
+    },
+    response: {
+      open: '{',
+      choices: '  "choices": [{ "message": { "content": <text> } }],',
+      usage: '  "usage": { "total_tokens": <tokens> }',
+      close: '}',
+    },
     responseHighlights: ['<text>', '<tokens>'],
     tokens: 27,
     latency: 142,
@@ -100,13 +100,16 @@ const API_DEMOS: ApiDemoConfig[] = [
     method: 'POST',
     endpoint: '/v1/responses',
     headers: ['"Authorization: Bearer sk-••••"'],
-    request: ['"model": "your-model",', '"input": "..."'],
-    response: [
-      '{',
-      '  "output": [{ "type": "output_text", "text": <text> }],',
-      '  "usage": { "total_tokens": <tokens> }',
-      '}',
-    ],
+    request: {
+      model: '"model": "your-model",',
+      input: '"input": "..."',
+    },
+    response: {
+      open: '{',
+      output: '  "output": [{ "type": "output_text", "text": <text> }],',
+      usage: '  "usage": { "total_tokens": <tokens> }',
+      close: '}',
+    },
     responseHighlights: ['<text>', '<tokens>'],
     tokens: 31,
     latency: 168,
@@ -118,19 +121,19 @@ const API_DEMOS: ApiDemoConfig[] = [
     method: 'POST',
     endpoint: '/v1/messages',
     headers: ['"x-api-key: sk-••••"', '"anthropic-version: 2023-06-01"'],
-    request: [
-      '"model": "your-model",',
-      '"max_tokens": 1024,',
-      '"messages": [',
-      '  { "role": "user", "content": "..." }',
-      ']',
-    ],
-    response: [
-      '{',
-      '  "content": [{ "type": "text", "text": <text> }],',
-      '  "usage": { "input_tokens": <in>, "output_tokens": <out> }',
-      '}',
-    ],
+    request: {
+      model: '"model": "your-model",',
+      maxTokens: '"max_tokens": 1024,',
+      messages: '"messages": [',
+      userMessage: '  { "role": "user", "content": "..." }',
+      endMessages: ']',
+    },
+    response: {
+      open: '{',
+      content: '  "content": [{ "type": "text", "text": <text> }],',
+      usage: '  "usage": { "input_tokens": <in>, "output_tokens": <out> }',
+      close: '}',
+    },
     responseHighlights: ['<text>', '<in>', '<out>'],
     tokens: 29,
     latency: 156,
@@ -142,18 +145,19 @@ const API_DEMOS: ApiDemoConfig[] = [
     method: 'POST',
     endpoint: '/v1beta/models/{model}:generateContent',
     headers: ['"x-goog-api-key: sk-••••"'],
-    request: [
-      '"contents": [',
-      '  { "role": "user",',
-      '    "parts": [{ "text": "..." }] }',
-      ']',
-    ],
-    response: [
-      '{',
-      '  "candidates": [{ "content": { "parts": [{ "text": <text> }] } }],',
-      '  "usageMetadata": { "totalTokenCount": <tokens> }',
-      '}',
-    ],
+    request: {
+      contents: '"contents": [',
+      userRole: '  { "role": "user",',
+      parts: '    "parts": [{ "text": "..." }] }',
+      endContents: ']',
+    },
+    response: {
+      open: '{',
+      candidates:
+        '  "candidates": [{ "content": { "parts": [{ "text": <text> }] } }],',
+      usage: '  "usageMetadata": { "totalTokenCount": <tokens> }',
+      close: '}',
+    },
     responseHighlights: ['<text>', '<tokens>'],
     tokens: 25,
     latency: 93,
@@ -227,6 +231,7 @@ export function HeroTerminalDemo(props: HeroTerminalDemoProps) {
             const isActive = index === activeIndex
             return (
               <button
+                type='button'
                 key={item.id}
                 onClick={() => handleSelect(index)}
                 className={cn(
@@ -342,8 +347,8 @@ function RequestBlock(props: { demo: ApiDemoConfig; transitioning: boolean }) {
         <CodeLine indent={2}>
           <Flag>-d</Flag> <StringText>&apos;{'{'}</StringText>
         </CodeLine>
-        {demo.request.map((line, i) => (
-          <CodeLine key={i} indent={4}>
+        {Object.entries(demo.request).map(([field, line]) => (
+          <CodeLine key={field} indent={4}>
             {renderJsonLine(line)}
           </CodeLine>
         ))}
@@ -372,8 +377,8 @@ function ResponseBlock(props: { demo: ApiDemoConfig; transitioning: boolean }) {
           transitioning ? 'opacity-0' : 'opacity-100'
         )}
       >
-        {demo.response.map((line, i) => (
-          <CodeLine key={i}>{renderResponseLine(line, demo)}</CodeLine>
+        {Object.entries(demo.response).map(([field, line]) => (
+          <CodeLine key={field}>{renderResponseLine(line, demo)}</CodeLine>
         ))}
       </div>
     </div>
@@ -391,6 +396,18 @@ function SectionLabel(props: { children: ReactNode }) {
 const STRING_RE = /"[^"]*"/g
 const PLACEHOLDER_RE = /<[a-z]+>/gi
 
+// A token may recur within one line. Its key follows the token and the
+// number of earlier identical matches, independently of other tokens.
+function* keyedMatches(line: string, pattern: RegExp) {
+  const occurrences = new Map<string, number>()
+  for (const match of line.matchAll(pattern)) {
+    const token = match[0]
+    const occurrence = occurrences.get(token) ?? 0
+    occurrences.set(token, occurrence + 1)
+    yield { match, key: `${token}:${occurrence}` }
+  }
+}
+
 function renderJsonLine(line: string): ReactNode {
   if (!line.trim()) return <Muted> </Muted>
   return tokenize(line)
@@ -401,43 +418,41 @@ function renderResponseLine(line: string, demo: ApiDemoConfig): ReactNode {
 
   const segments: ReactNode[] = []
   let cursor = 0
-  const matches = [...line.matchAll(PLACEHOLDER_RE)]
-
-  if (matches.length === 0) return tokenize(line)
-
-  matches.forEach((match, idx) => {
+  for (const { match, key } of keyedMatches(line, PLACEHOLDER_RE)) {
     const start = match.index ?? 0
     if (start > cursor) {
       segments.push(
-        <span key={`pre-${idx}`}>{tokenize(line.slice(cursor, start))}</span>
+        <span key={`pre-${key}`}>{tokenize(line.slice(cursor, start))}</span>
       )
     }
     const placeholder = match[0]
     if (placeholder === '<text>') {
       segments.push(
-        <Accent key={`ph-${idx}`} accent={demo.accent}>
+        <Accent key={`ph-${key}`} accent={demo.accent}>
           {`"${truncateResponse(demo)}"`}
         </Accent>
       )
     } else if (placeholder === '<tokens>') {
-      segments.push(<NumberText key={`ph-${idx}`}>{demo.tokens}</NumberText>)
+      segments.push(<NumberText key={`ph-${key}`}>{demo.tokens}</NumberText>)
     } else if (placeholder === '<in>') {
       segments.push(
-        <NumberText key={`ph-${idx}`}>
+        <NumberText key={`ph-${key}`}>
           {Math.floor(demo.tokens * 0.4)}
         </NumberText>
       )
     } else if (placeholder === '<out>') {
       segments.push(
-        <NumberText key={`ph-${idx}`}>
+        <NumberText key={`ph-${key}`}>
           {Math.ceil(demo.tokens * 0.6)}
         </NumberText>
       )
     } else {
-      segments.push(<Muted key={`ph-${idx}`}>{placeholder}</Muted>)
+      segments.push(<Muted key={`ph-${key}`}>{placeholder}</Muted>)
     }
     cursor = start + placeholder.length
-  })
+  }
+
+  if (cursor === 0) return tokenize(line)
 
   if (cursor < line.length) {
     segments.push(<span key='tail'>{tokenize(line.slice(cursor))}</span>)
@@ -460,25 +475,23 @@ function tokenize(input: string): ReactNode {
   // Split string into "..." string runs and the rest, then color keys/punct.
   const segments: ReactNode[] = []
   let cursor = 0
-  const matches = [...input.matchAll(STRING_RE)]
-
-  matches.forEach((match, idx) => {
+  for (const { match, key } of keyedMatches(input, STRING_RE)) {
     const start = match.index ?? 0
     if (start > cursor) {
       segments.push(
-        <Muted key={`m-${idx}`}>{input.slice(cursor, start)}</Muted>
+        <Muted key={`m-${key}`}>{input.slice(cursor, start)}</Muted>
       )
     }
     const text = match[0]
     const after = input.slice(start + text.length).trimStart()
     const isKey = after.startsWith(':')
     if (isKey) {
-      segments.push(<Key key={`k-${idx}`}>{text}</Key>)
+      segments.push(<Key key={`k-${key}`}>{text}</Key>)
     } else {
-      segments.push(<StringText key={`s-${idx}`}>{text}</StringText>)
+      segments.push(<StringText key={`s-${key}`}>{text}</StringText>)
     }
     cursor = start + text.length
-  })
+  }
 
   if (cursor < input.length) {
     segments.push(<Muted key='tail'>{input.slice(cursor)}</Muted>)
