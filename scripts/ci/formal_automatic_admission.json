@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "9d12f0d4387d153dd153f156eab86cab4b7767b8",
-    "candidate_sha": "eb07996c1ae98d2ee85e0137f8a35550e8e2cad8",
-    "candidate_tree": "b3926e6b2603488d15aac06fe3fec81ea2b17d28",
-    "check_id": 149375679285,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 48606190859,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "67bb88bc8dcc4ce03ddc7854b18c5590fbc93a01",
-    "native_attempt": 2,
-    "native_job": 149376084239,
-    "proof_sha256": "cc6117c3efe3d74d9124b80580733fd542935a889381d6d1c909bbfb31c38bd5",
-    "pull_number": 294
-  },
-  "archive": {
-    "bytes": 60239,
-    "commit": "f8a262a58c8582538794172814acab79849a7cce",
-    "path": "preparation/pr295-d5a5e92a-reviewed-directory.zip",
-    "sha256": "11439ed6ab5b7106ac8d1728106cc55290ea9e8dae28bd37fda1667d917ed04c"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v11",
-  "expires_at": 1796937755,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 48626081938,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "db543f5473aea1e129b9254018bbbfb8",
-  "not_before": 1796930495,
-  "review": {
-    "authority": "Independent Codex reviewer /root/review",
-    "scope": "Issue 11 Root directory owner ID: opt-in projection, exact filters, paging, privacy and access. Isolated Chrome, HTTP, OpenAPI and three database engines.",
-    "sha256": "950fba0df4ebcf1613ccf31b06e3d5d364137672d121160c9e7dfcbb4932cb70",
-    "source": "Independent single-parent candidate review d5a5e92a4c46f17710cdf4593809782fb4901702"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "67bb88bc8dcc4ce03ddc7854b18c5590fbc93a01",
     "candidate_sha": "d5a5e92a4c46f17710cdf4593809782fb4901702",
     "candidate_tree": "3cf612b6187cdcd3458e74dbef51a5e599b8d19c",
-    "changed_files": 14,
-    "premerge_sha": "db8e04cb20a68ada1b4199cc3e98926e33e0cf59",
+    "check_id": 149445534532,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 48626081938,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "b2e90387f32a52c0273a38e58eadff3e851db601",
+    "native_attempt": 2,
+    "native_job": 149445890863,
+    "proof_sha256": "5c13674b7a20a29ba70abe0a544a953db9281d7120099447a4950de3fa52a0de",
     "pull_number": 295
+  },
+  "archive": {
+    "bytes": 60927,
+    "commit": "b806cbb174a96a972768d6deb31c31eb2c663c0a",
+    "path": "preparation/pr296-6cf7a238-reviewed-self-charges.zip",
+    "sha256": "01c713d62754524e53f618de3eeffcef4734687690f86cd62ede81b977b2a03f"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v12",
+  "expires_at": 1796957690,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 48684766010,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "bb86e251976c88d3db34000fd9d75b0b",
+  "not_before": 1796950430,
+  "review": {
+    "authority": "Independent Codex reviewer /root/review",
+    "scope": "Issues 10/11: current member self charges in the selected organization, exact quota and refund state, scoped paging. Isolated Chrome, HTTP, OpenAPI, three DBs.",
+    "sha256": "24caa3c069f6862f84c909ef7fc955f38b0cf1b94099ea7b1b1d4889a4ddcc0f",
+    "source": "Independent single-parent candidate review 6cf7a2382194d44390b94d103c6e752ddd5b9e36"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "b2e90387f32a52c0273a38e58eadff3e851db601",
+    "candidate_sha": "6cf7a2382194d44390b94d103c6e752ddd5b9e36",
+    "candidate_tree": "4eeda4f1846e7cdf27e913a154a1527aa2df1786",
+    "changed_files": 18,
+    "premerge_sha": "0fe0c66aa729cd86642e8e756c8d7631d4426000",
+    "pull_number": 296
   }
 }
