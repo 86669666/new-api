@@ -43,6 +43,7 @@ import {
   type OrganizationMember,
 } from './api'
 import { OrganizationInvitationSlotsCard } from './organization-invitation-slots-card'
+import { OrganizationSelfCharges } from './organization-self-charges'
 import { OrganizationWalletSummary } from './organization-wallet-summary'
 import { useRemoveMember } from './use-remove-member'
 
@@ -318,6 +319,13 @@ function OrganizationDetails(props: OrganizationDetailsProps) {
           <h3 className='min-w-0 font-medium break-all'>{data.detail.name}</h3>
           <Badge variant='secondary'>{roles[data.detail.my_role]}</Badge>
         </div>
+      )}
+      {data && (
+        <OrganizationSelfCharges
+          actorId={props.actorId}
+          sid={props.sid}
+          orgId={props.orgId}
+        />
       )}
       {data &&
         (data.detail.my_role === 'owner' ||

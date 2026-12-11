@@ -502,3 +502,22 @@ func GetOrganizationOwnershipTransferSlotWithContext(ctx context.Context, i Auth
 	}
 	return organizationRequestResultWithContext(ctx, i, orgID, slot.ID, slot.Generation, "transfer")
 }
+
+// ReadOrganizationSelfCharges returns only committed deductions for the current
+// actor. The extra matching row lets the caller distinguish a full last page.
+func ReadOrganizationSelfCharges(ctx context.Context, actor AuthSessionIdentity, orgID int64, page OrganizationPage) ([]OrganizationCharge, error) {
+	if !page.valid() {
+		return nil, ErrOrganizationInvalidInput
+	}
+	var rows []OrganizationCharge
+	err := withOrganizationWithContext(ctx, actor, OrganizationCommand{OrganizationID: orgID}, false, func(s *organizationState) error {
+		if s.member(actor.UserID) == nil || s.requireEnabled() != nil {
+			return ErrOrganizationNotFound
+		}
+		return s.tx.Select("id", "state", "actual", "settled_at", "refunded_at").
+			Where("organization_id = ? AND actor_user_id = ? AND state IN ? AND id > ?", orgID, actor.UserID,
+				[]string{OrganizationChargeSettled, OrganizationChargeRefunded}, page.AfterID).
+			Order("id ASC").Limit(page.Limit + 1).Find(&rows).Error
+	})
+	return rows, err
+}

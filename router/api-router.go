@@ -46,6 +46,7 @@ func setApiRouter(router *gin.Engine, taskPolicy *service.OrganizationTaskPolicy
 		apiRouter.GET("/organizations/:org_id", middleware.UserAuth(), controller.GetOrganizationAccess)
 		apiRouter.GET("/organizations/:org_id/members", middleware.UserAuth(), controller.ListOrganizationMembers)
 		apiRouter.GET("/organizations/:org_id/events", middleware.UserAuth(), controller.ListOrganizationEvents)
+		apiRouter.GET("/organizations/:org_id/charges/self", middleware.DisableCache(), middleware.UserAuth(), controller.GetOrganizationSelfCharges)
 		apiRouter.GET("/organizations/:org_id/wallet", middleware.UserAuth(), controller.OrganizationWalletReadHandler(false))
 		apiRouter.GET("/platform/organizations/:org_id/wallet", middleware.UserAuth(), controller.OrganizationWalletReadHandler(true))
 		apiRouter.POST("/platform/organizations/:org_id/wallet/credits", middleware.UserAuth(), controller.OrganizationLifecycleHandler("wallet_credit"))
