@@ -105,7 +105,8 @@ test.each(['/', '/gateway'])(
   async (basepath) => {
     vi.stubEnv('VITE_REACT_APP_BASE_PATH', basepath)
     const { api } = await import('@/lib/api')
-    const { getAllLogs, getUserLogs } = await import('@/features/usage-logs/api')
+    const { getAllLogs, getUserLogs } =
+      await import('@/features/usage-logs/api')
     const previousBaseURL = api.defaults.baseURL
     const previousAdapter = api.defaults.adapter
     const urls: string[] = []
