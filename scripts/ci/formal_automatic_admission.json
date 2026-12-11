@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "545e566eb881bb137bd04fbaa55b685082d62281",
-    "candidate_sha": "3187c2333f3fd3176164aea52231faa21d4d25f8",
-    "candidate_tree": "34eccc4b78ffd6da3b4f805934ccd00b38e13809",
-    "check_id": 149829889835,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 48738364530,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "eb6a7b1f4bc7952e694dd4147ca78fea57c6285e",
-    "native_attempt": 2,
-    "native_job": 149830059476,
-    "proof_sha256": "3c40ba60b85b67e7882e7cbf7fec335ccb7f703fa18aedecad6ffe6da12468a2",
-    "pull_number": 298
-  },
-  "archive": {
-    "bytes": 39979,
-    "commit": "9a78f25cd28ab664b3ce83ab9c47b9a23cb70d0c",
-    "path": "preparation/pr299-8bf00c2b-reviewed-mixed-imports.zip",
-    "sha256": "9bd79c48f1a2eff1ba25ab068a606181d2f818827cb47f21094c8f7d2c20db29"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v15",
-  "expires_at": 1796984151,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 48742518218,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "789f27927770d9685ae012707803df82",
-  "not_before": 1796976891,
-  "review": {
-    "authority": "Independent Codex reviewer /root/review",
-    "scope": "Issue 4: four files, 11 lint fixes. Verified module dependencies, sort and filter actions, selection order, toolbar rendering and endpoint key parsing.",
-    "sha256": "b1b27b5c6f1fc46f6878dfa7aefd9e8bcc46e3a803eb4dbfb3e6264525757582",
-    "source": "Independent single-parent candidate review 8bf00c2bef7601665e514a8ec20ccc22752672af"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "eb6a7b1f4bc7952e694dd4147ca78fea57c6285e",
     "candidate_sha": "8bf00c2bef7601665e514a8ec20ccc22752672af",
     "candidate_tree": "7c3c45f00cc5304f3723da44ed1bc63fa7f217b6",
-    "changed_files": 4,
-    "premerge_sha": "c1430c8d5b7408fb2e44b9d2c21db50e4f55bb96",
+    "check_id": 149842543788,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 48742518218,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "5b28c6f452ac1faf6ad567b5d040dee9f42c7522",
+    "native_attempt": 2,
+    "native_job": 149842744279,
+    "proof_sha256": "5806a96c45350176686a4fc05be0f0ba73444d1eab652298d28bacf8aa03f48e",
     "pull_number": 299
+  },
+  "archive": {
+    "bytes": 38128,
+    "commit": "3d90baf622705f85f50198cc43597919d70fd10b",
+    "path": "preparation/pr300-4993a398-reviewed-string-replace.zip",
+    "sha256": "7cabd2a8518d2ef0d0efbe0b39b5e0c8c5e2a52ae951b1077ead6590a80de667"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v16",
+  "expires_at": 1796986246,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 48747279533,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "a5cc903f48de155323fe185c1e036c94",
+  "not_before": 1796978986,
+  "review": {
+    "authority": "Independent Codex reviewer /root/review",
+    "scope": "Issue 4: 15 lint fixes in five files; browser support, auth formatting, status ranges, preview/CSS and rendered curl samples checked.",
+    "sha256": "fde714e80a57bf8b35e7abe33c69d1e97f87aa328f698bcd7e3eb3410e468e4f",
+    "source": "Independent single-parent candidate review 4993a3984636273c4a59d667e1ad00a49be24f87"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "5b28c6f452ac1faf6ad567b5d040dee9f42c7522",
+    "candidate_sha": "4993a3984636273c4a59d667e1ad00a49be24f87",
+    "candidate_tree": "95fef05cb9eda4582c181acb91270f5c5a9d8edb",
+    "changed_files": 5,
+    "premerge_sha": "e3ac8f874dbadc094fdfd2ac32cf8446dc3a61da",
+    "pull_number": 300
   }
 }
