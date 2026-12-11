@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link } from '@tanstack/react-router'
+import { Fragment, type ReactNode, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -59,10 +60,61 @@ export function NavLinkItem({ link, className }: NavLinkItemProps) {
   )
 }
 
+type NavLinkIdentity = {
+  href: string
+  external: boolean
+  title: string
+  key: number
+}
+
+// Match aliases by title within a destination. A single link can change its
+// translated label without losing focus. Identical copies match in order.
+function useNavLinkKeys(links: TopNavLink[]) {
+  const [previous, setPrevious] = useState({
+    entries: [] as NavLinkIdentity[],
+    nextKey: 0,
+  })
+  const unchanged =
+    links.length === previous.entries.length &&
+    links.every((link, i) => {
+      const entry = previous.entries[i]
+      return (
+        entry.href === link.href &&
+        entry.external === Boolean(link.external) &&
+        entry.title === link.title
+      )
+    })
+  if (unchanged) return previous.entries
+
+  let nextKey = previous.nextKey
+  const available = new Set(previous.entries)
+  const entries = links.map((link) => {
+    const external = Boolean(link.external)
+    const sameDestination = (other: TopNavLink | NavLinkIdentity) =>
+      other.href === link.href && Boolean(other.external) === external
+    const old = previous.entries.filter(sameDestination)
+    const match =
+      old.find((entry) => available.has(entry) && entry.title === link.title) ??
+      (old.length === 1 && links.filter(sameDestination).length === 1
+        ? old[0]
+        : undefined)
+    if (match) available.delete(match)
+    return {
+      href: link.href,
+      external,
+      title: link.title,
+      key: match?.key ?? nextKey++,
+    }
+  })
+  setPrevious({ entries, nextKey })
+  return entries
+}
+
 interface NavLinkListProps {
   links: TopNavLink[]
   className?: string
   itemClassName?: string
+  children?: (link: TopNavLink) => ReactNode
 }
 
 /**
@@ -73,16 +125,26 @@ export function NavLinkList({
   links,
   className,
   itemClassName,
+  children,
 }: NavLinkListProps) {
+  const entries = useNavLinkKeys(links)
   return (
     <>
-      {links.map((link, index) => (
-        <NavLinkItem
-          key={index}
-          link={link}
-          className={cn(className, itemClassName)}
-        />
-      ))}
+      {entries.map(({ key }, i) => {
+        const link = links[i]
+        return (
+          <Fragment key={key}>
+            {children ? (
+              children(link)
+            ) : (
+              <NavLinkItem
+                link={link}
+                className={cn(className, itemClassName)}
+              />
+            )}
+          </Fragment>
+        )
+      })}
     </>
   )
 }

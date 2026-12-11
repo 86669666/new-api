@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useEffect, useMemo, useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -40,10 +40,6 @@ type RequiredTextPart = {
   placeholder?: string
 }
 
-type NormalizedRequiredTextPart = RequiredTextPart & {
-  inputIndex?: number
-}
-
 type RiskAcknowledgementDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -65,7 +61,17 @@ type RiskAcknowledgementDialogProps = {
 }
 
 function getRequiredTextRows(text: string) {
-  return Math.max(1, Math.ceil(Array.from(text).length / 42))
+  return Math.max(1, Math.ceil([...text].length / 42))
+}
+
+function keyedRiskEntries<T>(entries: T[], identityOf: (entry: T) => string) {
+  const copies = new Map<string, number>()
+  return entries.map((entry) => {
+    const identity = identityOf(entry)
+    const copy = copies.get(identity) ?? 0
+    copies.set(identity, copy + 1)
+    return { entry, key: `${identity}:${copy}` }
+  })
 }
 
 export function RiskAcknowledgementDialog({
@@ -88,96 +94,52 @@ export function RiskAcknowledgementDialog({
   className,
 }: RiskAcknowledgementDialogProps) {
   const { t } = useTranslation()
-  const [checkedItems, setCheckedItems] = useState<boolean[]>([])
-  const [typedText, setTypedText] = useState('')
-  const [typedTextParts, setTypedTextParts] = useState<string[]>([])
-
-  const normalizedRequiredTextParts = useMemo<
-    NormalizedRequiredTextPart[]
-  >(() => {
-    return requiredTextParts.reduce<{
-      parts: NormalizedRequiredTextPart[]
-      inputIndex: number
-    }>(
-      (acc, part) => {
-        if (part.type !== 'input') {
-          return { ...acc, parts: [...acc.parts, part] }
-        }
-        return {
-          parts: [...acc.parts, { ...part, inputIndex: acc.inputIndex }],
-          inputIndex: acc.inputIndex + 1,
-        }
-      },
-      { parts: [], inputIndex: 0 }
-    ).parts
-  }, [requiredTextParts])
-
-  const requiredTextInputCount = useMemo(
-    () =>
-      normalizedRequiredTextParts.filter((part) => part.type === 'input')
-        .length,
-    [normalizedRequiredTextParts]
+  const dialogId = useId()
+  const statements = keyedRiskEntries(items, (text) => text)
+  const checks = keyedRiskEntries(checklist, (text) => text)
+  const parts = keyedRiskEntries(requiredTextParts, (part) =>
+    JSON.stringify([part.type, part.text, part.placeholder])
   )
-  const hasSegmentedRequiredText = requiredTextInputCount > 0
+  const inputs = parts.filter(({ entry }) => entry.type === 'input')
+  const hasSegmentedRequiredText = inputs.length > 0
   const requiredTextToDisplay = hasSegmentedRequiredText
-    ? normalizedRequiredTextParts.map((part) => part.text).join('')
+    ? requiredTextParts.map((part) => part.text).join('')
     : requiredText
 
-  useEffect(() => {
-    if (!open) return
-    const timer = window.setTimeout(() => {
-      setCheckedItems(Array(checklist.length).fill(false))
-      setTypedText('')
-      setTypedTextParts(Array(requiredTextInputCount).fill(''))
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [open, checklist.length, requiredTextInputCount])
-
-  const allChecked = useMemo(() => {
-    if (checklist.length === 0) return true
-    return (
-      checkedItems.length === checklist.length &&
-      checkedItems.every((checked) => checked)
-    )
-  }, [checkedItems, checklist.length])
-
-  const typedMatched = useMemo(() => {
-    if (hasSegmentedRequiredText) {
-      return normalizedRequiredTextParts.every((part) => {
-        if (part.type === 'static') return true
-        return typedTextParts[part.inputIndex ?? 0]?.trim() === part.text.trim()
-      })
-    }
-    if (!requiredText) return true
-    return typedText.trim() === requiredText.trim()
-  }, [
-    hasSegmentedRequiredText,
-    normalizedRequiredTextParts,
-    requiredText,
-    typedText,
-    typedTextParts,
+  // A new or revised confirmation must start blank. Reordering the same
+  // checkboxes retains their individual answers.
+  const challenge = JSON.stringify([
+    open,
+    items,
+    checks.map(({ key }) => key).sort(),
+    requiredTextToDisplay,
+    parts.map(({ key }) => key),
   ])
+  const [previousChallenge, setPreviousChallenge] = useState(challenge)
+  const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({})
+  const [typedText, setTypedText] = useState('')
+  const [typedTextParts, setTypedTextParts] = useState<Record<string, string>>(
+    {}
+  )
+  if (challenge !== previousChallenge) {
+    setPreviousChallenge(challenge)
+    if (open) {
+      setCheckedItems({})
+      setTypedText('')
+      setTypedTextParts({})
+    }
+  }
+
+  const allChecked = checks.every(({ key }) => checkedItems[key])
+  const typedMatched = hasSegmentedRequiredText
+    ? inputs.every(
+        ({ entry, key }) => typedTextParts[key]?.trim() === entry.text.trim()
+      )
+    : !requiredText || typedText.trim() === requiredText.trim()
   const hasTypedRequiredText = hasSegmentedRequiredText
-    ? typedTextParts.some((part) => part.trim() !== '')
+    ? inputs.some(({ key }) => typedTextParts[key]?.trim())
     : typedText.length > 0
-
   const canConfirm = allChecked && typedMatched && !isLoading
-
-  const handleChecklistChange = (index: number, checked: boolean) => {
-    setCheckedItems((previous) => {
-      const next = [...previous]
-      next[index] = checked
-      return next
-    })
-  }
-
-  const handleTextPartChange = (index: number, value: string) => {
-    setTypedTextParts((previous) => {
-      const next = [...previous]
-      next[index] = value
-      return next
-    })
-  }
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -202,23 +164,26 @@ export function RiskAcknowledgementDialog({
         <div className='min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4 sm:px-6'>
           {items.length > 0 ? (
             <ol className='border-border/70 bg-muted/30 text-foreground list-decimal space-y-2 rounded-lg border px-4 py-3 pl-8 text-sm leading-6 sm:px-5 sm:py-4 sm:pl-9'>
-              {items.map((item) => (
-                <li key={item}>{item}</li>
+              {statements.map(({ entry: item, key }) => (
+                <li key={key}>{item}</li>
               ))}
             </ol>
           ) : null}
 
           {checklist.length > 0 ? (
             <div className='border-border/70 bg-muted/30 space-y-3 rounded-lg border p-3 sm:p-4'>
-              {checklist.map((item, index) => {
-                const id = `risk-acknowledgement-${index}`
+              {checks.map(({ entry: item, key }, index) => {
+                const id = `${dialogId}-check-${index}`
                 return (
-                  <div key={item} className='flex items-start gap-3'>
+                  <div key={key} className='flex items-start gap-3'>
                     <Checkbox
                       id={id}
-                      checked={checkedItems[index] ?? false}
+                      checked={checkedItems[key] ?? false}
                       onCheckedChange={(checked) =>
-                        handleChecklistChange(index, checked === true)
+                        setCheckedItems((previous) => ({
+                          ...previous,
+                          [key]: checked === true,
+                        }))
                       }
                       className='mt-0.5'
                     />
@@ -244,24 +209,25 @@ export function RiskAcknowledgementDialog({
               </div>
               {hasSegmentedRequiredText ? (
                 <div className='flex flex-col gap-2'>
-                  {normalizedRequiredTextParts.map((part, index) =>
+                  {parts.map(({ entry: part, key }) =>
                     part.type === 'static' ? (
                       <span
-                        key={`static-${index}`}
+                        key={key}
                         className='text-muted-foreground bg-background/70 border-border w-fit rounded-md border px-2 py-1.5 font-mono text-sm select-none'
                       >
                         {part.text}
                       </span>
                     ) : (
                       <Textarea
-                        key={`input-${index}`}
-                        value={typedTextParts[part.inputIndex ?? 0] ?? ''}
-                        onChange={(event) =>
-                          handleTextPartChange(
-                            part.inputIndex ?? 0,
-                            event.target.value
-                          )
-                        }
+                        key={key}
+                        value={typedTextParts[key] ?? ''}
+                        onChange={(event) => {
+                          const value = event.target.value
+                          setTypedTextParts((previous) => ({
+                            ...previous,
+                            [key]: value,
+                          }))
+                        }}
                         placeholder={
                           part.placeholder ??
                           part.text ??
@@ -269,7 +235,7 @@ export function RiskAcknowledgementDialog({
                           t('Type the confirmation text here')
                         }
                         rows={getRequiredTextRows(part.text)}
-                        autoFocus={open && part.inputIndex === 0}
+                        autoFocus={open && key === inputs[0]?.key}
                         wrap='soft'
                         aria-invalid={hasTypedRequiredText && !typedMatched}
                         className='min-h-10 resize-none overflow-hidden font-mono text-sm leading-6'
