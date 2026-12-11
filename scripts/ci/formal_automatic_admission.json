@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "1e240d70901f41ea93d9f7bf1c307f58fd90a785",
-    "candidate_sha": "9b1dc1b91866a763f310c9e1c38316a4a9292e4c",
-    "candidate_tree": "437122ca2344e3857a906bd4f5616704b6593d16",
-    "check_id": 149875760695,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 48752162052,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "b8abf88da98c543901d01bd9b4fd60f4f848c674",
-    "native_attempt": 2,
-    "native_job": 149875976437,
-    "proof_sha256": "0000eb262e1838c319840c50fb30232751469569696165245bbd6d6de779dd83",
-    "pull_number": 301
-  },
-  "archive": {
-    "bytes": 43361,
-    "commit": "9d7ce904a3dabc68077f4ad1695d61d76834f464",
-    "path": "preparation/pr302-dec07340-reviewed-component-keys.zip",
-    "sha256": "f8ed40a772a367e199b0e96567668bf6a303dc8b6cb7befa2d4df076a8dbc39a"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v18",
-  "expires_at": 1796990023,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 48757557522,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "2585cb519f725b5ce0ee8c6fdb883868",
-  "not_before": 1796982763,
-  "review": {
-    "authority": "Independent Codex reviewer /root/review",
-    "scope": "Issue 4: five components; list identity, duplicate logs and links, focus, risk confirmation, preview and synthetic wallet selections.",
-    "sha256": "0c6f01b71d5fc964b4509cd59327fdf978116e157e2a59fdf0d727318d5ee4d1",
-    "source": "Independent single-parent candidate review dec07340e7fb1991e64e5ff070bb763a63ad6620"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "b8abf88da98c543901d01bd9b4fd60f4f848c674",
     "candidate_sha": "dec07340e7fb1991e64e5ff070bb763a63ad6620",
     "candidate_tree": "c527df3a702f4519e5d833bed187e675c0242cc7",
-    "changed_files": 5,
-    "premerge_sha": "cd7e5c42253676c98b74a27a9a9eaf8d5f431d09",
+    "check_id": 149894101130,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 48757557522,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "a85888e04f697f41a7dc1833da70c4267d707683",
+    "native_attempt": 2,
+    "native_job": 149894303461,
+    "proof_sha256": "0e833228ba14f0517c6c74a3de9c28856fbde690305261fc993a06468cab9e84",
     "pull_number": 302
+  },
+  "archive": {
+    "bytes": 44912,
+    "commit": "767d8658986e423a049784967eeb581e4ae5829a",
+    "path": "preparation/pr303-fecdb958-reviewed-conditional-display.zip",
+    "sha256": "0df80397beff316624dfea1c8fd5d840a959204da55efde548a667b5f6273830"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v19",
+  "expires_at": 1796991564,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 48761353111,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "1399d0aac4fa06ae27fed9808d9fb63e",
+  "not_before": 1796984304,
+  "review": {
+    "authority": "Independent Codex reviewer /root/review",
+    "scope": "Issue 4: five frontend files; display branch order, zero values, mock rate limits, rankings, badges and exchange-rate labels.",
+    "sha256": "b809b46eb60b62ef273a5f443cac9301a210336ef3cd268ef3595ece1e96f1a5",
+    "source": "Independent single-parent candidate review fecdb958c6865075f29d69fb56c06787116f2fc3"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "a85888e04f697f41a7dc1833da70c4267d707683",
+    "candidate_sha": "fecdb958c6865075f29d69fb56c06787116f2fc3",
+    "candidate_tree": "5e5325b5eb4cd72be0cb9688bf79078fc3ff9074",
+    "changed_files": 5,
+    "premerge_sha": "6eb1993e1afcf423bd56417b5f3bc1a4ada1073b",
+    "pull_number": 303
   }
 }
