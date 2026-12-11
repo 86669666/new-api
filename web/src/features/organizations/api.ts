@@ -352,6 +352,51 @@ const organizationTaskLogsSchema = z.object({
   total: z.number().int().nonnegative(),
 })
 
+const selfChargeSchema = z
+  .object({
+    charge_id: wireIdSchema,
+    state: z.enum(['settled', 'refunded']),
+    actual: quotaUnitsSchema,
+    settled_at: z.number().int().positive(),
+    refunded_at: z.number().int().positive().optional(),
+  })
+  .refine(
+    (row) => (row.state === 'refunded') === (row.refunded_at !== undefined)
+  )
+const selfChargesSchema = z.object({
+  org_id: wireIdSchema,
+  items: z.array(selfChargeSchema).max(20),
+  next_after_id: wireIdSchema.nullable(),
+})
+
+export async function getOrganizationSelfCharges(
+  actorId: number,
+  sid: string,
+  orgId: string,
+  afterId: string,
+  signal: AbortSignal
+) {
+  try {
+    wireIdSchema.parse(orgId)
+    const page = selfChargesSchema.parse(
+      await readOrganizationData(
+        actorId,
+        sid,
+        `/api/organizations/${orgId}/charges/self`,
+        signal,
+        { after_id: afterId, limit: 20 }
+      )
+    )
+    if (page.org_id !== orgId) {
+      throw new Error('Organization charge identity mismatch')
+    }
+    validateCursor(page.next_after_id, afterId)
+    return page
+  } catch (error) {
+    throw projectOrganizationRequestFailure(error, signal)
+  }
+}
+
 export async function getOrganizationWallet(
   actorId: number,
   sid: string,

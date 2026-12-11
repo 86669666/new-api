@@ -497,3 +497,44 @@ func organizationVerificationSuccess(c *gin.Context, identity service.AuthIdenti
 	common.ApiSuccess(c, proof)
 	model.RecordAuditLog(nil, model.AuditLog{UserId: identity.UserID, Category: model.AuditCategorySecurity, ActorRole: c.GetInt("role"), Action: "user.security_verify", AuthMethod: proof.Method, Method: c.Request.Method, Route: c.FullPath(), Status: 200, Success: true})
 }
+
+func GetOrganizationSelfCharges(c *gin.Context) {
+	identity, _, page, err := organizationRequest(c, false, true, 0, false)
+	if err != nil {
+		writeOrganizationLifecycleError(c, err)
+		return
+	}
+	orgID, err := service.OrganizationDecimal(c.Param("org_id"), false)
+	if err != nil {
+		writeOrganizationLifecycleError(c, err)
+		return
+	}
+	ctx := c.Request.Context()
+	rows, err := model.ReadOrganizationSelfCharges(ctx, identity, orgID, page)
+	if err != nil {
+		writeOrganizationLifecycleError(c, err)
+		return
+	}
+	type chargeView struct {
+		ID         string `json:"charge_id"`
+		State      string `json:"state"`
+		Actual     string `json:"actual"`
+		SettledAt  int64  `json:"settled_at"`
+		RefundedAt int64  `json:"refunded_at,omitempty"`
+	}
+	items := make([]chargeView, 0, min(page.Limit, len(rows)))
+	var next *string
+	if len(rows) > page.Limit {
+		cursor := strconv.FormatInt(rows[page.Limit-1].ID, 10)
+		next = &cursor
+		rows = rows[:page.Limit]
+	}
+	for _, row := range rows {
+		items = append(items, chargeView{ID: strconv.FormatInt(row.ID, 10), State: row.State, Actual: strconv.FormatInt(row.Actual, 10), SettledAt: row.SettledAt, RefundedAt: row.RefundedAt})
+	}
+	if _, err := model.RecheckOrganizationTaskListAccessWithContext(ctx, identity, orgID, false); err != nil {
+		writeOrganizationLifecycleError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{"org_id": strconv.FormatInt(orgID, 10), "items": items, "next_after_id": next})
+}

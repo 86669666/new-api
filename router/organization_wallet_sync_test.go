@@ -273,3 +273,49 @@ func TestOrganizationWalletSync(t *testing.T) {
 		assert.EqualValues(t, 3, calls.Load())
 	})
 }
+
+func TestOrganizationSelfCharges(t *testing.T) {
+	f := newOrganizationHTTPFixture(t)
+	require.NoError(t, f.db.AutoMigrate(&model.OrganizationCharge{}))
+	actor := f.users["member"].Id
+	rows := []model.OrganizationCharge{
+		{ActorUserID: actor, OrganizationID: f.orgA, State: model.OrganizationChargeSettled, Actual: 40, SettledAt: 100},
+		{ActorUserID: actor, OrganizationID: f.orgB, State: model.OrganizationChargeSettled, Actual: 9, SettledAt: 101},
+		{ActorUserID: f.users["owner"].Id, OrganizationID: f.orgA, State: model.OrganizationChargeSettled, Actual: 7, SettledAt: 102},
+		{ActorUserID: actor, OrganizationID: f.orgA, State: model.OrganizationChargeReleased},
+		{ActorUserID: actor, OrganizationID: f.orgA, State: model.OrganizationChargeDispatched},
+		{ActorUserID: actor, OrganizationID: f.orgA, State: model.OrganizationChargeReserved},
+		{ActorUserID: actor, OrganizationID: f.orgA, State: model.OrganizationChargeRefunded, Actual: 40, SettledAt: 103, RefundedAt: 105},
+		{ActorUserID: actor, OrganizationID: f.orgA, State: model.OrganizationChargeSettled, Actual: 0, SettledAt: 106},
+	}
+	for i := range rows {
+		rows[i].RequestKeyHash = fmt.Sprintf("%064x", i+1)
+		require.NoError(t, f.db.Create(&rows[i]).Error)
+	}
+	path := fmt.Sprintf("/api/organizations/%d/charges/self", f.orgA)
+	headers := http.Header{"Origin": []string{f.server.URL}}
+	oldOrigins := common.SessionCookieTrustedURLs
+	common.SessionCookieTrustedURLs = []string{f.server.URL}
+	t.Cleanup(func() { common.SessionCookieTrustedURLs = oldOrigins })
+	read := func(actor, query string) map[string]any {
+		status, h, b := f.request(t, "GET", path+query, actor, "", headers)
+		require.Equal(t, 200, status)
+		require.True(t, b["success"].(bool))
+		assert.Equal(t, "private, no-store", h.Get("Cache-Control"))
+		return b["data"].(map[string]any)
+	}
+	first := read("member", "?limit=1")
+	id := fmt.Sprint(rows[0].ID)
+	assert.Equal(t, map[string]any{"org_id": fmt.Sprint(f.orgA), "items": []any{map[string]any{"charge_id": id, "state": "settled", "actual": "40", "settled_at": float64(100)}}, "next_after_id": id}, first)
+	last := read("member", "?limit=2&after_id="+id)
+	assert.Nil(t, last["next_after_id"])
+	assert.Equal(t, []any{map[string]any{"charge_id": fmt.Sprint(rows[6].ID), "state": "refunded", "actual": "40", "settled_at": float64(103), "refunded_at": float64(105)}, map[string]any{"charge_id": fmt.Sprint(rows[7].ID), "state": "settled", "actual": "0", "settled_at": float64(106)}}, last["items"])
+	owner := read("owner", "")
+	assert.Len(t, owner["items"], 1)
+	assert.Empty(t, read("admin", "")["items"])
+	status, _, _ := f.request(t, "GET", path+"?user_id=1", "member", "", headers)
+	assert.Equal(t, 400, status)
+	require.NoError(t, f.db.Model(&model.OrganizationMember{}).Where("organization_id = ? AND user_id = ?", f.orgA, actor).UpdateColumn("removed_at", 1).Error)
+	status, _, _ = f.request(t, "GET", path, "member", "", headers)
+	assert.Equal(t, 404, status)
+}

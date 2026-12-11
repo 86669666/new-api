@@ -2016,3 +2016,60 @@ test('owners see the selected organization wallet while ordinary members do not'
     within(member).queryByRole('region', { name: 'Organization wallet' })
   ).not.toBeInTheDocument()
 })
+
+test('a member opens their own charges and pages from original deductions to a fully refunded charge', async () => {
+  handler = async (config) => {
+    if (!config.url?.endsWith('/charges/self')) {
+      return response(config, payload(config))
+    }
+    const second = config.params.after_id === '71'
+    return response(config, {
+      success: true,
+      data: {
+        org_id: orgId,
+        items: [
+          second
+            ? {
+                charge_id: '75',
+                state: 'refunded',
+                actual: '40',
+                settled_at: 1720000000,
+                refunded_at: 1720100000,
+              }
+            : {
+                charge_id: '71',
+                state: 'settled',
+                actual: '0',
+                settled_at: 1719000000,
+              },
+        ],
+        next_after_id: second ? null : '71',
+      },
+    })
+  }
+  show()
+  const dialog = within(await openOrganization())
+  const expand = await dialog.findByRole('button', {
+    name: 'My charges in this organization',
+  })
+  expect(calls.some((request) => request.url?.endsWith('/charges/self'))).toBe(
+    false
+  )
+  await userEvent.click(expand)
+  await dialog.findByText('Charge #71')
+  await userEvent.click(
+    within(
+      dialog.getByRole('region', { name: 'My charges in this organization' })
+    ).getByRole('button', { name: 'Next' })
+  )
+  await dialog.findByText('Charge #75')
+  expect(dialog.getByText(/40 quota units/)).toBeVisible()
+  expect(dialog.getByText(/Fully refunded on .*Net paid/)).toBeVisible()
+  expect(dialog.queryByText('Charge #71')).not.toBeInTheDocument()
+  await userEvent.click(
+    within(
+      dialog.getByRole('region', { name: 'My charges in this organization' })
+    ).getByRole('button', { name: 'Previous' })
+  )
+  await dialog.findByText('Charge #71')
+})

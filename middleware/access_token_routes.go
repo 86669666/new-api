@@ -52,6 +52,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	// Organization access is backed only by a live dashboard session.
 	"GET /api/organizations/limits":                                                      accessTokenSessionRule,
 	"PUT /api/option/organization_limits":                                                accessTokenSessionRule,
+	"GET /api/organizations/:org_id/charges/self":                                        accessTokenSessionRule,
 	"GET /api/organizations/:org_id/wallet":                                              accessTokenSessionRule,
 	"GET /api/platform/organizations":                                                    accessTokenSessionRule,
 	"GET /api/platform/organizations/:org_id/wallet":                                     accessTokenSessionRule,
