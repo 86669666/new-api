@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "6ca35311ab2b9b49ab6179f54489ef79c302bf1d",
-    "candidate_sha": "89e6a0945b778e8c8706f162dc3398ef3493a16a",
-    "candidate_tree": "9bf5b73f1ebb073ff1630f7bfaa7a6a9671ae6ba",
-    "check_id": 151101174134,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 49119508303,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "ed2e5251db62923f609be15ba3c3a07a48a2cd4e",
-    "native_attempt": 2,
-    "native_job": 151101299345,
-    "proof_sha256": "340825671957f71b102437bd9104634985abae8064835d733b32f221f8d0792a",
-    "pull_number": 311
-  },
-  "archive": {
-    "bytes": 2683,
-    "commit": "dbb7991ee85504c178376a13c9440bae18e09312",
-    "path": "preparation/pr312-46e9a98b-reviewed2.zip",
-    "sha256": "9e7abc703818144e7e63e1d282fdace726bce801bac5c55d2c1bc1bad7f828b9"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v24",
-  "expires_at": 1797182066,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 49121461637,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "095dc2eb3c513935a651f9776b611409",
-  "not_before": 1797172406,
-  "review": {
-    "authority": "Independent Codex project reviewer",
-    "scope": "PR 312 on merged PR 311. PostgreSQL constraint validation and opt-in cleanup on a designated non-master. No new privileges or billing changes.",
-    "sha256": "4675f09cb77d30b2788e0ac0da49e7f2867b36ee8079dfd329fdcd30e5759913",
-    "source": "PR 312 restricted OAuth revocation worker for issue 32"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "ed2e5251db62923f609be15ba3c3a07a48a2cd4e",
     "candidate_sha": "46e9a98b5198d5f352448c4129e4d1d942e03a90",
     "candidate_tree": "ae25937bc39ea4686b69b7f692014e1c4c67e464",
-    "changed_files": 8,
-    "premerge_sha": "7c54ec9ab040099ddab575f09ccc5a11555bddcf",
+    "check_id": 151107587332,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 49121461637,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "448eb83f1814d2d6e3eec30af18ae5acfcdf2e8c",
+    "native_attempt": 2,
+    "native_job": 151107701002,
+    "proof_sha256": "d365f040f9f017759dfbf0e2470ea1f579cc5f02475cc776125eca8cb62648df",
     "pull_number": 312
+  },
+  "archive": {
+    "bytes": 3778,
+    "commit": "4a5d0024b7fc61188eeb20461f25d5e859364ab4",
+    "path": "preparation/pr314-f4e83198-reviewed.zip",
+    "sha256": "df5b49a1516b065b24faf175a7404781d8e0fc05d7b09559f7f0692f0648a639"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v25",
+  "expires_at": 1797213426,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 49176957940,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "d3c122e8ebea8a9f376d919f787a7ed3",
+  "not_before": 1797203766,
+  "review": {
+    "authority": "Independent Codex project reviewer",
+    "scope": "PR 314 on merged PR 312. Dedicated gateway, restricted derived text, same-store settlement and atomic consumption log. Default off.",
+    "sha256": "19a826953ea34f20142a1d00eb363e9f0405bbe2a40d6c6fe0932b87c8503502",
+    "source": "PR 314 single-use derived text for issue 313"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "448eb83f1814d2d6e3eec30af18ae5acfcdf2e8c",
+    "candidate_sha": "f4e83198287ffbec0e0cbfcd17ed2ddc7cbb91d5",
+    "candidate_tree": "c4949eb59ad9ccf02cb11445424803b17ac68a3b",
+    "changed_files": 12,
+    "premerge_sha": "491f4e00338147588f6f496c2f1f154a9c6852fa",
+    "pull_number": 314
   }
 }
