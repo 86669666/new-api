@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "c28da11ae93359ffa0c9eb603b8a351c9350176c",
-    "candidate_sha": "e2b3fa2f428007e0ec62f3870f3d92e093f88fdf",
-    "candidate_tree": "207c4aafca4c6920a8162ff389c7a14df13f3d6d",
-    "check_id": 149924874836,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 48766150523,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "fc8348c51004255ec04b20f12007981064b070ed",
-    "native_attempt": 2,
-    "native_job": 149925064940,
-    "proof_sha256": "35000ebdaed96f6dd47cce30a36e2a356eda0a53342a05211903064624c7c7e4",
-    "pull_number": 304
-  },
-  "archive": {
-    "bytes": 4067,
-    "commit": "10e5b6ad0d09b1654b15b6855627c1e4db44de45",
-    "path": "preparation/pr306-50dd5a93-reviewed.zip",
-    "sha256": "2ea12a54fa0e471f178c214c85dd826605627e602c3a8dbbf1f6e56589defe15"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v21",
-  "expires_at": 1797135274,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 49050981580,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "78574d71c344d503b44beb60ac2d8a0e",
-  "not_before": 1797125614,
-  "review": {
-    "authority": "Independent Codex project reviewer",
-    "scope": "Review main fc8348c51004255ec04b20f12007981064b070ed with 5446s prior overrun and PR 306 personal OAuth, accounting and isolated refund recovery.",
-    "sha256": "d49eee24bcbb5222f8dc4172845ed00c8454d32034370bb2d544fd6009df4149",
-    "source": "Single-parent PR 306 and exact main requalification for issue 308"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "fc8348c51004255ec04b20f12007981064b070ed",
     "candidate_sha": "50dd5a93021080d072bc8fb9a2e90e9951223cef",
     "candidate_tree": "34399b9d264972e13601dd406f0d5b47b1057e8e",
-    "changed_files": 58,
-    "premerge_sha": "4e61845e66f38aec97946efefef57b5150e5e320",
+    "check_id": 150884613666,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 49050981580,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "34a7966ead9e7b3ae50db282c3aad5f5053258de",
+    "native_attempt": 2,
+    "native_job": 150884784579,
+    "proof_sha256": "9f073ea35cfb68cc5d1c2053a4624598d65ca1ccc7b2bfb614bd811810edff7c",
     "pull_number": 306
+  },
+  "archive": {
+    "bytes": 2391,
+    "commit": "dc6894c55a772a4ae64877d41cb65946743705a8",
+    "path": "preparation/pr310-4d7fcd78-reviewed.zip",
+    "sha256": "9986a11c6b410116341e1f741767bd1a77f3df84763145bb5054236444846458"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v22",
+  "expires_at": 1797179227,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 49063525606,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "f7c5794d77e88d27690fba785db237e2",
+  "not_before": 1797169567,
+  "review": {
+    "authority": "Independent Codex project reviewer",
+    "scope": "First-party skip consent and explicit account switching on exact PR 310 against merged PR 306. No new production release.",
+    "sha256": "578ba91fee4748d49b337b5a8cfb1ab0936e535eb45571b55c022f55c7a1be20",
+    "source": "PR 310 first-party OAuth consent for issue 309"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "34a7966ead9e7b3ae50db282c3aad5f5053258de",
+    "candidate_sha": "4d7fcd784856a941d590ad825868f57ed9f01de4",
+    "candidate_tree": "6de660e1619bd00854b16b1568c35bb50905afba",
+    "changed_files": 19,
+    "premerge_sha": "0eb49ccf4558bfa3b3d0f3ed4d6e260cd8ce758f",
+    "pull_number": 310
   }
 }
