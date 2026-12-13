@@ -75,7 +75,7 @@ def validate_admission(policy, admission, *, release):
             re.fullmatch('[a-f0-9]{64}', review['sha256']), 'invalid registered independent decision')
 
 
-def verify_anchor(policy, reader, anchor):
+def _anchor_facts(policy, reader, anchor):
     evidence = policy.consumer.evidence
     require = policy.require
     check = reader.check(anchor['check_id'])
@@ -107,9 +107,127 @@ def verify_anchor(policy, reader, anchor):
             run['repository']['id'] == run['head_repository']['id'] == identity['repository_id'] and
             run['status'] == 'completed' and run['conclusion'] == 'success', 'wrong baseline native run')
     gate = policy.successful_job(reader.jobs(run_id, attempt), policy.GATE, anchor['candidate_sha'], (NATIVE_STEP,))
+    return check, request, identity, signed, gate, pr
+
+
+def verify_anchor(policy, reader, anchor):
+    evidence, require = policy.consumer.evidence, policy.require
+    _, _, identity, signed, gate, pr = _anchor_facts(policy, reader, anchor)
+    run_id, attempt = anchor['hosted']['run_id'], anchor['native_attempt']
     require(gate['id'] == anchor['native_job'] and gate['run_id'] == run_id and gate['run_attempt'] == attempt and
             signed <= evidence.github_time(gate, 'started_at') <= evidence.github_time(gate, 'completed_at') <=
             evidence.github_time(pr, 'merged_at') <= identity['release_expires_at'], 'wrong baseline gate timeline')
+
+
+
+BASELINE_NAME = 'Box main recertification 308'
+BASELINE_SCHEMA = 'box-main-recertification/v1'
+
+
+def registered(policy, name):
+    return policy.consumer.evidence.decode(Path(__file__).with_name(name).read_bytes())
+
+
+def recovery(policy, admission):
+    return dict(schema=BASELINE_SCHEMA, mode='shadow', control_ref=admission['control_ref'],
+                enrollment=policy.consumer.digest(admission), nonce=admission['nonce'])
+
+
+def read_main(policy, reader, sha):
+    tip = policy.consumer.api('/repos/' + policy.REPOSITORY + '/git/ref/heads/main', reader._token)
+    policy.require(tip['ref'] == 'refs/heads/main' and tip['object']['type'] == 'commit' and
+                   tip['object']['sha'] == sha, 'main moved')
+
+
+def verify_history(policy, reader, admission):
+    require = policy.require
+    record = registered(policy, 'main_recert.json')
+    old = registered(policy, 'history304.json')
+    a = record['anchor']
+    require(policy.consumer.canonical(admission) == policy.consumer.canonical(load_admission(policy)) and
+            a == admission['anchor'] and record['repository'] == policy.REPOSITORY and
+            record['repository_id'] == 1423238398 and record['app'] == policy.consumer.APP and
+            a['merge_sha'] == admission['subject']['base_sha'] and old['archive'] == record['prior_archive'],
+            'wrong main enrollment')
+    read_main(policy, reader, a['merge_sha'])
+    check, request, identity, signed, gate, pr = _anchor_facts(policy, reader, a)
+    require(request['artifact']['admission'] == old and request['artifact']['run_id'] == record['prior_run'] and
+            identity['consumer_sha'] == record['prior_control'] and check['completed_at'] == record['signed'] and
+            gate['id'] == a['native_job'] and gate['run_id'] == a['hosted']['run_id'] and
+            gate['run_attempt'] == a['native_attempt'] and gate['started_at'] == record['gate_start'] and
+            gate['completed_at'] == record['gate_end'] and pr['merged_at'] == record['merged'],
+            'historical facts changed')
+    stamp = policy.consumer.evidence.github_time
+    require(signed <= stamp(gate,'started_at') <= stamp(gate,'completed_at') <=
+            identity['release_expires_at'] == stamp(record,'expired') and
+            stamp(pr,'merged_at') - identity['release_expires_at'] == record['late_seconds'] == 5446,
+            'incorrect historical overrun')
+    opened, done = verify_run(policy, reader, old, record['prior_run'], record['prior_control'],
+                              old['control_ref'], signed, state='completed')
+    require(opened == identity['release_not_before'] and done <= stamp(check,'started_at'),
+            'unverified historical workflow')
+    hosted = a['hosted']
+    run = reader.run(hosted['run_id'], hosted['attempt'])
+    require(run['workflow_id'] == policy.CI_WORKFLOW_ID and run['id'] == hosted['run_id'] and
+            run['run_attempt'] == hosted['attempt'] and run['event'] == 'pull_request' and
+            run['path'] == '.github/workflows/ci.yml' and run['head_sha'] == a['candidate_sha'] and
+            run['repository']['id'] == run['head_repository']['id'] == record['repository_id'] and
+            reader.hosted_workflow_blob(a['merge_sha']) == hosted['workflow_blob'] ==
+            reader.hosted_workflow_blob(a['candidate_sha']), 'historical CI mismatch')
+    policy.verify_hosted_job_steps(reader, hosted, a['candidate_sha'])
+
+
+def baseline_checks(policy, reader, admission):
+    path = '/repos/' + policy.REPOSITORY + '/commits/' + admission['anchor']['merge_sha']
+    checks = policy.consumer.api(path + '/check-runs?' + urllib.parse.urlencode(
+        dict(check_name=BASELINE_NAME, filter='all', per_page=100)), reader._token)
+    policy.require(checks['total_count'] == len(checks['check_runs']) <= 1, 'ambiguous baseline')
+    return checks['check_runs']
+
+
+def proof(policy, reader, admission, control, run_id, now):
+    shadow = recovery(policy, admission)
+    opened, done = verify_run(policy, reader, shadow, run_id, control, admission['control_ref'], now, state='completed')
+    policy.require(admission['not_before'] <= opened and opened + WINDOW <= admission['expires_at'],
+                   'baseline run outside enrollment')
+    return dict(schema=BASELINE_SCHEMA, name=BASELINE_NAME, main=admission['anchor']['merge_sha'],
+                record=policy.consumer.digest(registered(policy, 'main_recert.json')), control=control,
+                run_id=run_id, intent=intent(policy, shadow, control), opened=opened, done=done, expires=opened+WINDOW)
+
+
+def validate_proof(policy, check, expected, now):
+    stamp = policy.consumer.evidence.github_time
+    policy.require(check['app']['id'] == policy.consumer.APP and check['app']['slug'] == 'new-api-box-formal' and
+                   check['name'] == BASELINE_NAME and check['head_sha'] == expected['main'] and
+                   check['status'] == 'completed' and check['conclusion'] == 'success' and
+                   check['external_id'] == policy.consumer.digest(expected) and
+                   policy.consumer.canonical(policy.consumer.evidence.decode(check['output']['text'])) ==
+                   policy.consumer.canonical(expected) and expected['done'] <= stamp(check,'started_at') <=
+                   stamp(check,'completed_at') <= now <= expected['expires'], 'invalid baseline proof')
+
+
+def verify_bound(policy, reader, admission, control, now, before=None):
+    verify_history(policy, reader, admission)
+    checks = baseline_checks(policy, reader, admission)
+    policy.require(len(checks) == 1, 'missing baseline proof')
+    check = reader.check(checks[0]['id'])
+    run_id = policy.consumer.evidence.decode(check['output']['text'])['run_id']
+    expected = proof(policy, reader, admission, control, run_id, now)
+    validate_proof(policy, check, expected, now)
+    if before is not None:
+        policy.require(policy.consumer.evidence.github_time(check,'completed_at') <= before, 'late baseline proof')
+    read_main(policy, reader, expected['main'])
+    return expected['expires']
+
+
+def unique_run(policy, reader, active, control, run_id):
+    query = urllib.parse.urlencode(dict(branch=active['control_ref'].removeprefix('refs/heads/'),per_page=100))
+    path = f'/repos/{policy.REPOSITORY}/actions/workflows/{policy.FORMAL_WORKFLOW_ID}/runs?{query}'
+    runs = policy.consumer.api(path, reader._token)
+    matches = [run['id'] for run in runs['workflow_runs'] if
+               run['display_title'] == run_title(policy, active, control)]
+    policy.require(runs['total_count'] == len(runs['workflow_runs']) and matches == [run_id],
+                   'duplicate or missing workflow intent')
 
 
 def verify_subject(policy, reader, admission):
@@ -156,6 +274,8 @@ def verify_private(policy, admission, fetch):
         require(admission['anchor']['candidate_sha'] == prior.HEAD, 'unsupported shadow archive')
         prior.validate_package(policy, fetch(prior.descriptor()))
         return
+    if admission['control_ref'] == 'refs/heads/codex/formal-quality-auto-v21':
+        verify_private(policy, registered(policy, 'history304.json'), fetch)
     descriptor = admission['archive']
     raw = fetch(descriptor)
     require(type(raw) is bytes and len(raw) == descriptor['bytes'] and sha256(raw).hexdigest() == descriptor['sha256'],
@@ -167,6 +287,9 @@ def verify_private(policy, admission, fetch):
                 sum(item.file_size for item in inventory) <= MAX_PACKAGE and
                 all(re.fullmatch(r'[a-zA-Z0-9_-]+[.][a-zA-Z0-9]+', item.filename) for item in inventory),
                 'unsafe automatic release evidence archive')
+        if admission['control_ref'] == 'refs/heads/codex/formal-quality-auto-v21':
+            require(package.read('main-recert.json') == Path(__file__).with_name('main_recert.json').read_bytes(),
+                    'unreviewed baseline record')
         review_raw = package.read('review.json')
         approved = admission['review']
         require(sha256(review_raw).hexdigest() == approved['sha256'], 'registered independent review changed')
@@ -184,6 +307,8 @@ def verify_run(policy, reader, admission, run_id, control, ref, now, *, state):
     require = policy.require
     run = reader.latest_run(run_id)
     repository_id = 1423238398
+    if ref == 'refs/heads/codex/formal-quality-auto-v21':
+        unique_run(policy, reader, admission, control, run_id)
     opened = evidence.github_time(run, 'created_at')
     require(ref == admission['control_ref'] and re.fullmatch('[a-f0-9]{40}', control) and
             run['id'] == run_id and run['run_attempt'] == 1 and run['workflow_id'] == policy.FORMAL_WORKFLOW_ID and
@@ -231,6 +356,8 @@ def verify_dispatch(policy, environment, state, *, clock):
     policy.reader_stage('automatic_context')
     admission = load_admission(policy)
     ref, control = environment['GITHUB_REF'], environment['BOX_AUTOMATIC_CONTROL_SHA']
+    shadow = recovery(policy, admission)
+    active = shadow if environment['BOX_AUTOMATIC_INTENT'] == intent(policy,shadow,control) else admission
     policy.require(environment['GITHUB_EVENT_NAME'] == 'workflow_dispatch' and
                    environment['GITHUB_REPOSITORY'] == policy.REPOSITORY and
                    environment['GITHUB_REPOSITORY_ID'] == '1423238398' and
@@ -239,29 +366,29 @@ def verify_dispatch(policy, environment, state, *, clock):
                    environment['GITHUB_SHA'] == environment['GITHUB_WORKFLOW_SHA'] == control and
                    environment['GITHUB_RUN_ATTEMPT'] == '1' and
                    environment['GITHUB_ACTOR_ID'] == str(policy.consumer.evidence.TRIGGER_ID) and
-                   environment['BOX_AUTOMATIC_INTENT'] == intent(policy, admission, control),
+                   environment['BOX_AUTOMATIC_INTENT'] == intent(policy, active, control),
                    'wrong native automatic workflow dispatch')
     validate_admission(policy, admission, release=admission['mode'] == 'release')
     reader = policy.GitHubReader(environment['GITHUB_TOKEN'])
     run_id = int(environment['GITHUB_RUN_ID'])
     policy.reader_stage('automatic_run')
-    verify_run(policy, reader, admission, run_id, control, ref, int(clock()), state=state)
+    opened, _ = verify_run(policy, reader, active, run_id, control, ref, int(clock()), state=state)
     if state == 'evidence':
         policy.reader_stage('automatic_private_archive')
         token = environment['BOX_FORMAL_EVIDENCE_TOKEN']
         policy.require(token and token != environment['GITHUB_TOKEN'], 'dedicated private evidence reader required')
         verify_private(policy, admission, lambda descriptor: fetch_archive(policy, descriptor, token))
-        policy.reader_stage('automatic_reference_anchor')
-        verify_anchor(policy, reader, admission['anchor'])
-    elif admission['mode'] == 'shadow':
-        policy.reader_stage('automatic_reference_anchor')
-        verify_anchor(policy, reader, admission['anchor'])
+    policy.reader_stage('automatic_reference_anchor')
+    if active is shadow:
+        verify_history(policy, reader, admission)
+        policy.require(not baseline_checks(policy, reader, admission), 'baseline already certified')
     else:
-        policy.reader_stage('automatic_subject')
-        verify_subject(policy, reader, admission)
+        verify_bound(policy, reader, admission, control, int(clock()), opened)
+    policy.reader_stage('automatic_subject')
+    verify_subject(policy, reader, admission)
     policy.reader_stage('automatic_final_readback')
-    verify_run(policy, reader, admission, run_id, control, ref, int(clock()), state=state)
-    return {'mode': admission['mode'], 'phase': state, 'run_id': run_id}
+    verify_run(policy, reader, active, run_id, control, ref, int(clock()), state=state)
+    return {'mode': active['mode'], 'phase': state, 'run_id': run_id}
 
 
 def result(policy, admission, run_id, control, ref, opened):
@@ -296,9 +423,10 @@ def verify_for_signing(policy, reader, fetch, run_id, control, ref, *, clock, st
     admission = load_admission(policy)
     validate_admission(policy, admission, release=True)
     verify_private(policy, admission, fetch)
-    verify_anchor(policy, reader, admission['anchor'])
     verify_subject(policy, reader, admission)
     opened, done = verify_run(policy, reader, admission, run_id, control, ref, int(clock()), state='completed')
+    expires = verify_bound(policy, reader, admission, control, int(clock()), opened)
+    policy.require(int(clock()) <= min(expires, opened+WINDOW), 'expired while verifying release')
     policy.require(staged_at is None or done <= staged_at, 'automatic result staged before verification')
     return result(policy, admission, run_id, control, ref, opened)
 
@@ -328,13 +456,14 @@ def verify_public(policy, request, check, environment, reader, *, clock):
     checks = reader.formal_quality_checks(identity['candidate_sha'], all_results=True)
     policy.require(len(checks) == 1 and policy.consumer.canonical(checks[0]) == policy.consumer.canonical(check),
                    'automated native reader did not find exactly one signed result')
-    verify_anchor(policy, reader, admission['anchor'])
     verify_subject(policy, reader, admission)
     policy._resolve_ci_candidate(event, environment, reader)
     now = int(clock())
     opened, done = verify_run(policy, reader, admission, artifact['run_id'], identity['consumer_sha'],
                               artifact['control_ref'], now, state='completed')
     evidence = policy.consumer.evidence
+    expires = verify_bound(policy, reader, admission, identity['consumer_sha'], int(clock()), opened)
+    policy.require(int(clock()) <= expires, 'expired baseline')
     evidence.check_times(check, identity, now)
     policy.require(opened == identity['release_not_before'] and
                    done <= evidence.github_time(check, 'started_at'), 'automated signature predates evidence')

@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "a85888e04f697f41a7dc1833da70c4267d707683",
-    "candidate_sha": "fecdb958c6865075f29d69fb56c06787116f2fc3",
-    "candidate_tree": "5e5325b5eb4cd72be0cb9688bf79078fc3ff9074",
-    "check_id": 149908363283,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 48761353111,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "c28da11ae93359ffa0c9eb603b8a351c9350176c",
-    "native_attempt": 2,
-    "native_job": 149908574525,
-    "proof_sha256": "82c6a75c017c9c7ea2e1870c38b991a80f6d5fb1f4813179a5a6447ef65ec0f2",
-    "pull_number": 303
-  },
-  "archive": {
-    "bytes": 43922,
-    "commit": "bfe5302af473e0bd5bab09637e11d0700b113fd6",
-    "path": "preparation/pr304-e2b3fa2f-reviewed-blocks.zip",
-    "sha256": "8988ffd42e7cc34fef7f9b90d2ff2a57257cc289b2ecc1dcd2c5d9e79a820eb4"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v20",
-  "expires_at": 1796993410,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 48766150523,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "338881ad2c07781a0bf4e46f68f6d737",
-  "not_before": 1796986150,
-  "review": {
-    "authority": "Independent Codex reviewer /root/review",
-    "scope": "Issue 4: five files; guarded returns, URL matches, model filters, overflow, token formatting and isolated seven-locale sync outputs.",
-    "sha256": "a713fef7ce53baccc31a9144c56664b2060c07aaef425241f80323ee364dc4f0",
-    "source": "Independent single-parent candidate review e2b3fa2f428007e0ec62f3870f3d92e093f88fdf"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "c28da11ae93359ffa0c9eb603b8a351c9350176c",
     "candidate_sha": "e2b3fa2f428007e0ec62f3870f3d92e093f88fdf",
     "candidate_tree": "207c4aafca4c6920a8162ff389c7a14df13f3d6d",
-    "changed_files": 5,
-    "premerge_sha": "7e3bc732da030f1746afe4d3daf9f330f676ec67",
+    "check_id": 149924874836,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 48766150523,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "fc8348c51004255ec04b20f12007981064b070ed",
+    "native_attempt": 2,
+    "native_job": 149925064940,
+    "proof_sha256": "35000ebdaed96f6dd47cce30a36e2a356eda0a53342a05211903064624c7c7e4",
     "pull_number": 304
+  },
+  "archive": {
+    "bytes": 4067,
+    "commit": "10e5b6ad0d09b1654b15b6855627c1e4db44de45",
+    "path": "preparation/pr306-50dd5a93-reviewed.zip",
+    "sha256": "2ea12a54fa0e471f178c214c85dd826605627e602c3a8dbbf1f6e56589defe15"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v21",
+  "expires_at": 1797135274,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 49050981580,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "78574d71c344d503b44beb60ac2d8a0e",
+  "not_before": 1797125614,
+  "review": {
+    "authority": "Independent Codex project reviewer",
+    "scope": "Review main fc8348c51004255ec04b20f12007981064b070ed with 5446s prior overrun and PR 306 personal OAuth, accounting and isolated refund recovery.",
+    "sha256": "d49eee24bcbb5222f8dc4172845ed00c8454d32034370bb2d544fd6009df4149",
+    "source": "Single-parent PR 306 and exact main requalification for issue 308"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "fc8348c51004255ec04b20f12007981064b070ed",
+    "candidate_sha": "50dd5a93021080d072bc8fb9a2e90e9951223cef",
+    "candidate_tree": "34399b9d264972e13601dd406f0d5b47b1057e8e",
+    "changed_files": 58,
+    "premerge_sha": "4e61845e66f38aec97946efefef57b5150e5e320",
+    "pull_number": 306
   }
 }

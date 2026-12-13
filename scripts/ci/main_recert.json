@@ -1,0 +1,38 @@
+{
+  "anchor": {
+    "base_sha": "c28da11ae93359ffa0c9eb603b8a351c9350176c",
+    "candidate_sha": "e2b3fa2f428007e0ec62f3870f3d92e093f88fdf",
+    "candidate_tree": "207c4aafca4c6920a8162ff389c7a14df13f3d6d",
+    "check_id": 149924874836,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 48766150523,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "fc8348c51004255ec04b20f12007981064b070ed",
+    "native_attempt": 2,
+    "native_job": 149925064940,
+    "proof_sha256": "35000ebdaed96f6dd47cce30a36e2a356eda0a53342a05211903064624c7c7e4",
+    "pull_number": 304
+  },
+  "app": 5498942,
+  "expired": "2026-12-11T11:23:17Z",
+  "gate_end": "2026-12-11T10:55:08Z",
+  "gate_start": "2026-12-11T10:54:54Z",
+  "late_seconds": 5446,
+  "merged": "2026-12-11T12:54:03Z",
+  "old_verdict": "REJECT_LATE_MERGE",
+  "prior_archive": {
+    "bytes": 43922,
+    "commit": "bfe5302af473e0bd5bab09637e11d0700b113fd6",
+    "path": "preparation/pr304-e2b3fa2f-reviewed-blocks.zip",
+    "sha256": "8988ffd42e7cc34fef7f9b90d2ff2a57257cc289b2ecc1dcd2c5d9e79a820eb4"
+  },
+  "prior_control": "45eeec2c1e20b92df81a1425f9c670062065ff9a",
+  "prior_run": 48767918652,
+  "purpose": "New current main baseline only. No retrospective release or product authorization.",
+  "repository": "86669666/new-api",
+  "repository_id": 1423238398,
+  "schema": "box-main-review/v1",
+  "signed": "2026-12-11T10:54:43Z"
+}

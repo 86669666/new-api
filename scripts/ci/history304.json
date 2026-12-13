@@ -1,0 +1,49 @@
+{
+  "anchor": {
+    "base_sha": "a85888e04f697f41a7dc1833da70c4267d707683",
+    "candidate_sha": "fecdb958c6865075f29d69fb56c06787116f2fc3",
+    "candidate_tree": "5e5325b5eb4cd72be0cb9688bf79078fc3ff9074",
+    "check_id": 149908363283,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 48761353111,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "c28da11ae93359ffa0c9eb603b8a351c9350176c",
+    "native_attempt": 2,
+    "native_job": 149908574525,
+    "proof_sha256": "82c6a75c017c9c7ea2e1870c38b991a80f6d5fb1f4813179a5a6447ef65ec0f2",
+    "pull_number": 303
+  },
+  "archive": {
+    "bytes": 43922,
+    "commit": "bfe5302af473e0bd5bab09637e11d0700b113fd6",
+    "path": "preparation/pr304-e2b3fa2f-reviewed-blocks.zip",
+    "sha256": "8988ffd42e7cc34fef7f9b90d2ff2a57257cc289b2ecc1dcd2c5d9e79a820eb4"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v20",
+  "expires_at": 1796993410,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 48766150523,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "338881ad2c07781a0bf4e46f68f6d737",
+  "not_before": 1796986150,
+  "review": {
+    "authority": "Independent Codex reviewer /root/review",
+    "scope": "Issue 4: five files; guarded returns, URL matches, model filters, overflow, token formatting and isolated seven-locale sync outputs.",
+    "sha256": "a713fef7ce53baccc31a9144c56664b2060c07aaef425241f80323ee364dc4f0",
+    "source": "Independent single-parent candidate review e2b3fa2f428007e0ec62f3870f3d92e093f88fdf"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "c28da11ae93359ffa0c9eb603b8a351c9350176c",
+    "candidate_sha": "e2b3fa2f428007e0ec62f3870f3d92e093f88fdf",
+    "candidate_tree": "207c4aafca4c6920a8162ff389c7a14df13f3d6d",
+    "changed_files": 5,
+    "premerge_sha": "7e3bc732da030f1746afe4d3daf9f330f676ec67",
+    "pull_number": 304
+  }
+}
