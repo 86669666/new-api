@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "fc8348c51004255ec04b20f12007981064b070ed",
-    "candidate_sha": "50dd5a93021080d072bc8fb9a2e90e9951223cef",
-    "candidate_tree": "34399b9d264972e13601dd406f0d5b47b1057e8e",
-    "check_id": 150884613666,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 49050981580,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "34a7966ead9e7b3ae50db282c3aad5f5053258de",
-    "native_attempt": 2,
-    "native_job": 150884784579,
-    "proof_sha256": "9f073ea35cfb68cc5d1c2053a4624598d65ca1ccc7b2bfb614bd811810edff7c",
-    "pull_number": 306
-  },
-  "archive": {
-    "bytes": 2391,
-    "commit": "dc6894c55a772a4ae64877d41cb65946743705a8",
-    "path": "preparation/pr310-4d7fcd78-reviewed.zip",
-    "sha256": "9986a11c6b410116341e1f741767bd1a77f3df84763145bb5054236444846458"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v22",
-  "expires_at": 1797179227,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 49063525606,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "f7c5794d77e88d27690fba785db237e2",
-  "not_before": 1797169567,
-  "review": {
-    "authority": "Independent Codex project reviewer",
-    "scope": "First-party skip consent and explicit account switching on exact PR 310 against merged PR 306. No new production release.",
-    "sha256": "578ba91fee4748d49b337b5a8cfb1ab0936e535eb45571b55c022f55c7a1be20",
-    "source": "PR 310 first-party OAuth consent for issue 309"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "34a7966ead9e7b3ae50db282c3aad5f5053258de",
     "candidate_sha": "4d7fcd784856a941d590ad825868f57ed9f01de4",
     "candidate_tree": "6de660e1619bd00854b16b1568c35bb50905afba",
-    "changed_files": 19,
-    "premerge_sha": "0eb49ccf4558bfa3b3d0f3ed4d6e260cd8ce758f",
+    "check_id": 151093647533,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 49063525606,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "6ca35311ab2b9b49ab6179f54489ef79c302bf1d",
+    "native_attempt": 2,
+    "native_job": 151093772252,
+    "proof_sha256": "05232994fca10d7df333d65561c4d0085a3087c07fbea21e60f89f20195f1c05",
     "pull_number": 310
+  },
+  "archive": {
+    "bytes": 2173,
+    "commit": "0d1dc3c7d474e1b13815ac8f1059fde5694337d1",
+    "path": "preparation/pr311-89e6a094-reviewed.zip",
+    "sha256": "6065646c22041b95a7449e21ceed5cf4784adc17136cc8d7e2d7692e6cf0fe88"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v23",
+  "expires_at": 1797180885,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 49119508303,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "883547a14b68a100e11e6408ad62bc30",
+  "not_before": 1797171225,
+  "review": {
+    "authority": "Independent Codex project reviewer",
+    "scope": "Exact PR 311 against merged PR 310. Reject revoked exchanges as invalid_grant. No change to revocation or billing authority.",
+    "sha256": "88bf9b13c93626766a82b4e7cb8d4dde7c8625c5a2a98abc480fec9e9ad9de7f",
+    "source": "PR 311 OAuth revocation errors for issues 30 and 32"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "6ca35311ab2b9b49ab6179f54489ef79c302bf1d",
+    "candidate_sha": "89e6a0945b778e8c8706f162dc3398ef3493a16a",
+    "candidate_tree": "9bf5b73f1ebb073ff1630f7bfaa7a6a9671ae6ba",
+    "changed_files": 2,
+    "premerge_sha": "ef9e93d212f1de995131e35f227a66f488f88f1f",
+    "pull_number": 311
   }
 }
