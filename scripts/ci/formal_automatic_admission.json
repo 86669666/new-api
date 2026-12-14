@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "9ed34194b4a42549fbcc516d30998d631c11f322",
-    "candidate_sha": "d9b22e6da5004b0a50e9409c1b4804af4e5cb7d9",
-    "candidate_tree": "2e6fb27891f803e9c036322e7e8d13d036e44368",
-    "check_id": 151425849670,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 49220360555,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "ae1ada686513f3fbf7694411f2d9a5fe477a03d7",
-    "native_attempt": 2,
-    "native_job": 151425991054,
-    "proof_sha256": "b5dae3458474c17c1f9733a3ae1cae88c44576497dbbfc6c9ec65880cb80fd75",
-    "pull_number": 329
-  },
-  "archive": {
-    "bytes": 3166,
-    "commit": "892c48a881f058303eb2e25474bfdd18a018ef5d",
-    "path": "preparation/pr332-5a0e6715-reviewed.zip",
-    "sha256": "46cf1a80615b747cd66f43d7a0fd485ab810da915373c9b3fe46e48c0c7aded0"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v35",
-  "expires_at": 1797244246,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 49238096814,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "c0250134e933e4c21f20a0d850d9d4c2",
-  "not_before": 1797234586,
-  "review": {
-    "authority": "Independent Codex project reviewer",
-    "scope": "PR 332 on merged PR 329. Role and status enforcement, keyless direct navigation and previous preset compatibility.",
-    "sha256": "ad3f6bde3af9731ca7c8679e5d4109d589aa16befb87311f188b561d97a61a60",
-    "source": "PR 332 playground and direct navigation for issue 331"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "ae1ada686513f3fbf7694411f2d9a5fe477a03d7",
     "candidate_sha": "5a0e67158c28c6c757bc1d03669d92c5a60be0cd",
     "candidate_tree": "8b5f00e7d3fa3a892be73faf5a85240d45447857",
-    "changed_files": 34,
-    "premerge_sha": "4cdf714864776f6b94aff77764a60c4835ace17a",
+    "check_id": 151484038597,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 49238096814,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "1451ecb781d0f3b5f30798333d2cbe97ac9547b3",
+    "native_attempt": 2,
+    "native_job": 151484237499,
+    "proof_sha256": "11cce448e552036e10200e22bc83d78bb4dba0160e20acb75fb51e91da62a06e",
     "pull_number": 332
+  },
+  "archive": {
+    "bytes": 2713,
+    "commit": "b968c7ff1385288483526e8d06e4b6adcfdfc2d9",
+    "path": "preparation/pr334-4f2e437b-reviewed.zip",
+    "sha256": "d4593968ca27e8d7fc9cc4f3b9c91ff9686fed4a935b40dce664ca98701118d3"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v36",
+  "expires_at": 1797251182,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 49257346966,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "2c7c05187ac3d60d148136de880a75fa",
+  "not_before": 1797241522,
+  "review": {
+    "authority": "Independent Codex project reviewer",
+    "scope": "PR 334 on merged PR 332. Exclusive native channel control, permission and wallet checks, isolated supplier transport.",
+    "sha256": "e8e3b0268fba83d09baacf72537508087f5b6a164e62ad1e178fac0b7e5b1cb8",
+    "source": "PR 334 native channels for issue 333"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "1451ecb781d0f3b5f30798333d2cbe97ac9547b3",
+    "candidate_sha": "4f2e437b165381a8b3233f84e8f2462c7fdac811",
+    "candidate_tree": "76ecc35386d09d422ab680312c5c48d46c238ec5",
+    "changed_files": 13,
+    "premerge_sha": "345216ecb42c8979f5a997e465d78cf822abaa03",
+    "pull_number": 334
   }
 }
