@@ -224,7 +224,7 @@ def verify_run(policy, reader, admission, run_id, control, ref, now, *, state):
     require = policy.require
     run = reader.latest_run(run_id)
     repository_id = 1423238398
-    policy.require(ref == 'refs/heads/codex/formal-quality-auto-v26' and admission['mode'] == 'release',
+    policy.require(ref == 'refs/heads/codex/formal-quality-auto-v27' and admission['mode'] == 'release',
                    'wrong single-use release ref')
     unique_run(policy, reader, admission, control, run_id)
     read_main(policy, reader, admission['subject']['base_sha'])

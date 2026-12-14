@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "448eb83f1814d2d6e3eec30af18ae5acfcdf2e8c",
-    "candidate_sha": "f4e83198287ffbec0e0cbfcd17ed2ddc7cbb91d5",
-    "candidate_tree": "c4949eb59ad9ccf02cb11445424803b17ac68a3b",
-    "check_id": 151285419942,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 49176957940,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "6e39417c96fba845ddc883968ffae36662a6af1c",
-    "native_attempt": 2,
-    "native_job": 151285538534,
-    "proof_sha256": "a464c6111686c8907165eafb90dbbb58d107d14db23c485d0b04545c5154b665",
-    "pull_number": 314
-  },
-  "archive": {
-    "bytes": 3964,
-    "commit": "51b995004e3efd9ff85b794b8cdd37dab730a99d",
-    "path": "preparation/pr316-a37b4344-reviewed.zip",
-    "sha256": "f31f51f3be6660279b2c8614299b79a40957823a723ff6546765b38730fad457"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v26",
-  "expires_at": 1797216251,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 49181024750,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "aa30e24e8d616fc8c3190e2038cbe90e",
-  "not_before": 1797206591,
-  "review": {
-    "authority": "Independent Codex project reviewer",
-    "scope": "PR 316 on merged PR 314. Scoped personal wallet, private transport, atomic same-store consumption log and usage. Default off.",
-    "sha256": "0e8147ce0a1ec2c5fb199df23f00f8e756c7fd68c8b78dee0c2920f5feb470a4",
-    "source": "PR 316 managed personal chat for issue 315"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "6e39417c96fba845ddc883968ffae36662a6af1c",
     "candidate_sha": "a37b43441d2c217a41744311c4268b1c78413699",
     "candidate_tree": "bb04cf4bf2f48f7346c977c26c78b9c8adc1f339",
-    "changed_files": 13,
-    "premerge_sha": "feed014f8c0b5a6990a9dc5b37f42ce50018231e",
+    "check_id": 151300270767,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 49181024750,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "001ff23db51e0e06dc928c27f651009d46ab6aee",
+    "native_attempt": 2,
+    "native_job": 151300397276,
+    "proof_sha256": "c92f41578f29381e2e6c3682984b306a637d5f9f8114c21e28939433d402657a",
     "pull_number": 316
+  },
+  "archive": {
+    "bytes": 3437,
+    "commit": "e1d1876553dfacf32d0905d5fda3d5b2924c81b2",
+    "path": "preparation/pr318-8a78521c-reviewed.zip",
+    "sha256": "c300ce8e7dcc2b63ef454f5e18610290b723be88eb839312cde6b946e57f06a5"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v27",
+  "expires_at": 1797218030,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 49184918668,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "4ca0da090a6e2f6ad5a1030f4a9837d1",
+  "not_before": 1797208370,
+  "review": {
+    "authority": "Independent Codex project reviewer",
+    "scope": "PR 318 on merged PR 316. Metered personal wallet, private transport, atomic same-store consumption log and usage. Default off.",
+    "sha256": "1e04993d85b1406e4cc4d32bef5174f2b94534a741c101c2e079c0e535df0e85",
+    "source": "PR 318 managed personal chat for issue 317"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "001ff23db51e0e06dc928c27f651009d46ab6aee",
+    "candidate_sha": "8a78521c6fa8efd50ea1423531e3487ee8ec2999",
+    "candidate_tree": "50c0c6eff82a28c232dc113cfe805b7f84f0aabf",
+    "changed_files": 8,
+    "premerge_sha": "a0fff41a0cab4adb9b9cb3ff7a6fe754fdf0a7d7",
+    "pull_number": 318
   }
 }
