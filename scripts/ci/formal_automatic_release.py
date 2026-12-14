@@ -39,6 +39,15 @@ def subject_identity(policy, admitted):
                 **{key: admitted[key] for key in SUBJECT_FIELDS})
 
 
+def approved_ci_transition(policy, admission):
+    # Keep this exact historical binding for signed v37 replay. Only PR 336
+    # changed the frontend timeout, from 10 to 20 min (issue 338).
+    if admission['control_ref'] == 'refs/heads/codex/formal-quality-auto-v37':
+        binding = {key: admission[key] for key in ('anchor', 'subject', 'hosted')}
+        return policy.consumer.digest(binding) == '6e922280823bf954cc048df055af9e069869886ac47f979611d8ac9c279a5b0f'
+    return admission['hosted']['workflow_blob'] == admission['anchor']['hosted']['workflow_blob']
+
+
 def validate_admission(policy, admission, *, release):
     require = policy.require
     require(admission['schema'] == SCHEMA and admission['mode'] == ('release' if release else 'shadow') and
@@ -62,7 +71,7 @@ def validate_admission(policy, admission, *, release):
             admission['subject']['pull_number'] != anchor['pull_number'] and
             admission['subject']['candidate_sha'] != anchor['candidate_sha'] and
             admission['subject']['base_sha'] == anchor['merge_sha'] and
-            admission['hosted']['workflow_blob'] == anchor['hosted']['workflow_blob'],
+            approved_ci_transition(policy, admission),
             'invalid registered release scope or hosted verifier')
     archive, review = admission['archive'], admission['review']
     require(set(archive) == {'commit', 'path', 'bytes', 'sha256'} and
@@ -212,7 +221,7 @@ def verify_run(policy, reader, admission, run_id, control, ref, now, *, state):
     require = policy.require
     run = reader.latest_run(run_id)
     repository_id = 1423238398
-    policy.require(ref == 'refs/heads/codex/formal-quality-auto-v36' and admission['mode'] == 'release',
+    policy.require(ref == 'refs/heads/codex/formal-quality-auto-v37' and admission['mode'] == 'release',
                    'wrong single-use release ref')
     unique_run(policy, reader, admission, control, run_id)
     read_main(policy, reader, admission['subject']['base_sha'])

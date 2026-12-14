@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "ae1ada686513f3fbf7694411f2d9a5fe477a03d7",
-    "candidate_sha": "5a0e67158c28c6c757bc1d03669d92c5a60be0cd",
-    "candidate_tree": "8b5f00e7d3fa3a892be73faf5a85240d45447857",
-    "check_id": 151484038597,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 49238096814,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "1451ecb781d0f3b5f30798333d2cbe97ac9547b3",
-    "native_attempt": 2,
-    "native_job": 151484237499,
-    "proof_sha256": "11cce448e552036e10200e22bc83d78bb4dba0160e20acb75fb51e91da62a06e",
-    "pull_number": 332
-  },
-  "archive": {
-    "bytes": 2713,
-    "commit": "b968c7ff1385288483526e8d06e4b6adcfdfc2d9",
-    "path": "preparation/pr334-4f2e437b-reviewed.zip",
-    "sha256": "d4593968ca27e8d7fc9cc4f3b9c91ff9686fed4a935b40dce664ca98701118d3"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v36",
-  "expires_at": 1797251182,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 49257346966,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "2c7c05187ac3d60d148136de880a75fa",
-  "not_before": 1797241522,
-  "review": {
-    "authority": "Independent Codex project reviewer",
-    "scope": "PR 334 on merged PR 332. Exclusive native channel control, permission and wallet checks, isolated supplier transport.",
-    "sha256": "e8e3b0268fba83d09baacf72537508087f5b6a164e62ad1e178fac0b7e5b1cb8",
-    "source": "PR 334 native channels for issue 333"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "1451ecb781d0f3b5f30798333d2cbe97ac9547b3",
     "candidate_sha": "4f2e437b165381a8b3233f84e8f2462c7fdac811",
     "candidate_tree": "76ecc35386d09d422ab680312c5c48d46c238ec5",
-    "changed_files": 13,
-    "premerge_sha": "345216ecb42c8979f5a997e465d78cf822abaa03",
+    "check_id": 151551503902,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 49257346966,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "6e97a751e63fa901df4794a9087cbfa8696ba12a",
+    "native_attempt": 2,
+    "native_job": 151551737110,
+    "proof_sha256": "74e46e4d7912ab80863bd7ddd8158bd5d3b78f467f7692a30b4690a629d37156",
     "pull_number": 334
+  },
+  "archive": {
+    "bytes": 3685,
+    "commit": "6f95729edeac00484cd17fca819a88bed70db12a",
+    "path": "preparation/pr336-0d77ce86-reviewed.zip",
+    "sha256": "d98114661b52dac6420d006b99a035b18d6f30222874f3384eb44a32084784dd"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v37",
+  "expires_at": 1797294747,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 49400994464,
+    "workflow_blob": "513c399d784fcba98a616d5ed8bd36f36addf831"
+  },
+  "mode": "release",
+  "nonce": "7f65ad22e02e57ed33ab0f841b7a79e9",
+  "not_before": 1797285087,
+  "review": {
+    "authority": "Independent Codex project reviewer",
+    "scope": "PR 336 on PR 334. Pricing presets, USD display, admin inventory and wallet catalog. Only CI delta is frontend timeout from 10 to 20 minutes.",
+    "sha256": "12f3980464fab981fb20504932309cb025e068ba449c254e5b07f7b933b9d034",
+    "source": "PR 336 admin pricing sync for issues 335, 337 and 338"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "6e97a751e63fa901df4794a9087cbfa8696ba12a",
+    "candidate_sha": "0d77ce868f9030805bd75efb11118c390f3b3b04",
+    "candidate_tree": "750e3fc3831c3c6d671ee836475fa4f00a6e8f7f",
+    "changed_files": 26,
+    "premerge_sha": "30a7d7300c504e3a5c95390b457053cee6b71670",
+    "pull_number": 336
   }
 }
