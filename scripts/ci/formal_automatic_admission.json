@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "3141a7c24011602e51ce8a3f7125d4352e51d561",
-    "candidate_sha": "24f99106faf82ccb548f789e28d838351f0a1c5a",
-    "candidate_tree": "e88a1ca58a43599efc2f8d065c6ece282275af86",
-    "check_id": 151352238735,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 49197763519,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "c5156d92db3e6f635d96483d9bc39effd0e31208",
-    "native_attempt": 2,
-    "native_job": 151352382658,
-    "proof_sha256": "aabc41f798b5dae174730c76e7cd6af26b476cf7225fb985d1c443191089fea9",
-    "pull_number": 321
-  },
-  "archive": {
-    "bytes": 2036,
-    "commit": "8632af5775f55d9bd8249ecdb70182fb18da09e1",
-    "path": "preparation/pr323-d8b3e239-reviewed.zip",
-    "sha256": "36409c053babb925ff88c23c52476ffd585b9323e64a34e14a6f12263386a99f"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v31",
-  "expires_at": 1797227476,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 49203009174,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "5c552d94d8adcc3a15c6dba1817f6e03",
-  "not_before": 1797217816,
-  "review": {
-    "authority": "Independent Codex project reviewer",
-    "scope": "PR 323 on merged PR 321. Opt-in personal text limits, native quote and receipt checks, completion reason and catalog contract.",
-    "sha256": "68d6a17ecd9c21eb25804966b99efb4da64bc68bcd81d852dd3cc72116c7a749",
-    "source": "PR 323 managed chat policy for issue 322"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "c5156d92db3e6f635d96483d9bc39effd0e31208",
     "candidate_sha": "d8b3e239b1d09a29e4a0ea45df6343c20adaffca",
     "candidate_tree": "0c9355a9a4a4afebed6e3371efa1b9d1d1eb6c22",
-    "changed_files": 9,
-    "premerge_sha": "144042ebfa86f16fb7f2c72b15ad4a2ca6188d2f",
+    "check_id": 151369075021,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 49203009174,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "72836f994d8002fcecef624e0deadf38bd5188fa",
+    "native_attempt": 2,
+    "native_job": 151369212454,
+    "proof_sha256": "46cbbd5dadd166e8732dc65df76b94f4d09c58567ff749234b95ec1e01198c22",
     "pull_number": 323
+  },
+  "archive": {
+    "bytes": 2038,
+    "commit": "b999d15cdec5c62f22138baeab212ef7d7085b6a",
+    "path": "preparation/pr325-2bed5ea0-reviewed.zip",
+    "sha256": "0a235f5449cc3f195223bb1a12960d63db3b434b2f62764df199e9d7ce3438d5"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v32",
+  "expires_at": 1797229177,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 49206441977,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "8b8fc6be9371a30266ca1dc8ae6de1d9",
+  "not_before": 1797219517,
+  "review": {
+    "authority": "Independent Codex project reviewer",
+    "scope": "PR 325 on merged PR 323. Per-request reasoning on managed text, catalog policy and total completion accounting.",
+    "sha256": "3ae6b7604d7e1b2739a417bf8a3bbb028cf9e288b6b9ece027a32413cd8c6afd",
+    "source": "PR 325 personal reasoning policy for issue 324"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "72836f994d8002fcecef624e0deadf38bd5188fa",
+    "candidate_sha": "2bed5ea06647c483230978d32f88dd51fb3cfbc6",
+    "candidate_tree": "bde951dc007b609a9d102d6ac8605bbfbe043795",
+    "changed_files": 5,
+    "premerge_sha": "38b901b61b123e0a19a54b8004efc2486c6082f1",
+    "pull_number": 325
   }
 }
