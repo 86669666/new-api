@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "ed2e5251db62923f609be15ba3c3a07a48a2cd4e",
-    "candidate_sha": "46e9a98b5198d5f352448c4129e4d1d942e03a90",
-    "candidate_tree": "ae25937bc39ea4686b69b7f692014e1c4c67e464",
-    "check_id": 151107587332,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 49121461637,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "448eb83f1814d2d6e3eec30af18ae5acfcdf2e8c",
-    "native_attempt": 2,
-    "native_job": 151107701002,
-    "proof_sha256": "d365f040f9f017759dfbf0e2470ea1f579cc5f02475cc776125eca8cb62648df",
-    "pull_number": 312
-  },
-  "archive": {
-    "bytes": 3778,
-    "commit": "4a5d0024b7fc61188eeb20461f25d5e859364ab4",
-    "path": "preparation/pr314-f4e83198-reviewed.zip",
-    "sha256": "df5b49a1516b065b24faf175a7404781d8e0fc05d7b09559f7f0692f0648a639"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v25",
-  "expires_at": 1797213426,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 49176957940,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "d3c122e8ebea8a9f376d919f787a7ed3",
-  "not_before": 1797203766,
-  "review": {
-    "authority": "Independent Codex project reviewer",
-    "scope": "PR 314 on merged PR 312. Dedicated gateway, restricted derived text, same-store settlement and atomic consumption log. Default off.",
-    "sha256": "19a826953ea34f20142a1d00eb363e9f0405bbe2a40d6c6fe0932b87c8503502",
-    "source": "PR 314 single-use derived text for issue 313"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "448eb83f1814d2d6e3eec30af18ae5acfcdf2e8c",
     "candidate_sha": "f4e83198287ffbec0e0cbfcd17ed2ddc7cbb91d5",
     "candidate_tree": "c4949eb59ad9ccf02cb11445424803b17ac68a3b",
-    "changed_files": 12,
-    "premerge_sha": "491f4e00338147588f6f496c2f1f154a9c6852fa",
+    "check_id": 151285419942,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 49176957940,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "6e39417c96fba845ddc883968ffae36662a6af1c",
+    "native_attempt": 2,
+    "native_job": 151285538534,
+    "proof_sha256": "a464c6111686c8907165eafb90dbbb58d107d14db23c485d0b04545c5154b665",
     "pull_number": 314
+  },
+  "archive": {
+    "bytes": 3964,
+    "commit": "51b995004e3efd9ff85b794b8cdd37dab730a99d",
+    "path": "preparation/pr316-a37b4344-reviewed.zip",
+    "sha256": "f31f51f3be6660279b2c8614299b79a40957823a723ff6546765b38730fad457"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v26",
+  "expires_at": 1797216251,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 49181024750,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "aa30e24e8d616fc8c3190e2038cbe90e",
+  "not_before": 1797206591,
+  "review": {
+    "authority": "Independent Codex project reviewer",
+    "scope": "PR 316 on merged PR 314. Scoped personal wallet, private transport, atomic same-store consumption log and usage. Default off.",
+    "sha256": "0e8147ce0a1ec2c5fb199df23f00f8e756c7fd68c8b78dee0c2920f5feb470a4",
+    "source": "PR 316 managed personal chat for issue 315"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "6e39417c96fba845ddc883968ffae36662a6af1c",
+    "candidate_sha": "a37b43441d2c217a41744311c4268b1c78413699",
+    "candidate_tree": "bb04cf4bf2f48f7346c977c26c78b9c8adc1f339",
+    "changed_files": 13,
+    "premerge_sha": "feed014f8c0b5a6990a9dc5b37f42ce50018231e",
+    "pull_number": 316
   }
 }
