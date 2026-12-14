@@ -138,7 +138,7 @@ PR319_CHAIN = (
 def verify_chain(policy, reader, pr, subject):
     parent = subject['base_sha']
     if subject['pull_number'] == 319:
-        policy.require(subject == {'base_sha': '238c142a348c1a45bf8cac507208e94874280e75', 'candidate_sha': '1ac54773b1ada5711b95f2699fc99d5e8a36eab5', 'candidate_tree': 'c26422502465be0c16521324b7321782f84671ef', 'changed_files': 4, 'premerge_sha': 'e3ab02b23ca665e9bc3be45be2cb46c4186fdaa6', 'pull_number': 319},
+        policy.require(subject == {'base_sha': '12d663ebdf7bf98104bcbc21321879b02fbdb143', 'candidate_sha': '1ac54773b1ada5711b95f2699fc99d5e8a36eab5', 'candidate_tree': 'c26422502465be0c16521324b7321782f84671ef', 'changed_files': 4, 'premerge_sha': 'e3ab02b23ca665e9bc3be45be2cb46c4186fdaa6', 'pull_number': 319},
                        'unregistered PR 319 subject')
         chain = PR319_CHAIN
     else:
@@ -224,7 +224,7 @@ def verify_run(policy, reader, admission, run_id, control, ref, now, *, state):
     require = policy.require
     run = reader.latest_run(run_id)
     repository_id = 1423238398
-    policy.require(ref == 'refs/heads/codex/formal-quality-auto-v28' and admission['mode'] == 'release',
+    policy.require(ref == 'refs/heads/codex/formal-quality-auto-v29' and admission['mode'] == 'release',
                    'wrong single-use release ref')
     unique_run(policy, reader, admission, control, run_id)
     read_main(policy, reader, admission['subject']['base_sha'])
