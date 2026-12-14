@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "72836f994d8002fcecef624e0deadf38bd5188fa",
-    "candidate_sha": "2bed5ea06647c483230978d32f88dd51fb3cfbc6",
-    "candidate_tree": "bde951dc007b609a9d102d6ac8605bbfbe043795",
-    "check_id": 151379904232,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 49206441977,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "62c31a3ea3b6f8d244b721f9469cf06158347b95",
-    "native_attempt": 2,
-    "native_job": 151380033766,
-    "proof_sha256": "2bed6c9c46ca5c41a4b01b5556925819b45735cc9a83bf3e06984e6735547494",
-    "pull_number": 325
-  },
-  "archive": {
-    "bytes": 2179,
-    "commit": "3ad8d385911e14eb5d23d958ece9c7507761752a",
-    "path": "preparation/pr327-ce584cea-reviewed.zip",
-    "sha256": "6f0ef536d6b4c9dbe15c3f3f4fb6e584145c08faaf2ca210d7d26bed58044bba"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v33",
-  "expires_at": 1797231490,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 49210993048,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "d44cc6ac43498a0c3757ce7ad01fa94b",
-  "not_before": 1797221830,
-  "review": {
-    "authority": "Independent Codex project reviewer",
-    "scope": "PR 327 on merged PR 325. Opt-in authenticated preview paths for personal drawing history.",
-    "sha256": "4573a1d049afad37f641e1610da4b210cc466898c61de89a62e4b245483172c7",
-    "source": "PR 327 personal drawing preview for issue 326"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "62c31a3ea3b6f8d244b721f9469cf06158347b95",
     "candidate_sha": "ce584cea3d6f120c4d1dbc2ddaaa2cd31d026b3e",
     "candidate_tree": "c7ae2c970432a5d23ceb7a21409d6db9317a1e0b",
-    "changed_files": 5,
-    "premerge_sha": "6188d0c0262e601f606647fb2b4b5d9bfd9fd797",
+    "check_id": 151393936964,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 49210993048,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "9ed34194b4a42549fbcc516d30998d631c11f322",
+    "native_attempt": 2,
+    "native_job": 151394080920,
+    "proof_sha256": "f860fff1dadd0c661ba6955d88dc661bbcb774b7e025bde4eb03cc1f76a15536",
     "pull_number": 327
+  },
+  "archive": {
+    "bytes": 2141,
+    "commit": "f8b6bb0c37345b2d5c923e05aea868b24528deaa",
+    "path": "preparation/pr329-d9b22e6d-reviewed.zip",
+    "sha256": "a38770f3a26979d2ecfc7d2f07b6b55ad39f7671fc14ffd6c5e0a23c14075d49"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v34",
+  "expires_at": 1797236210,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 49220360555,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "eda9d5662d98d67a80de91ecfb8fd480",
+  "not_before": 1797226550,
+  "review": {
+    "authority": "Independent Codex project reviewer",
+    "scope": "PR 329 on merged PR 327. Merge 75bc8dcf with retained personal OAuth, settlement and release controls.",
+    "sha256": "b251b979a6133842bc69b281a3ccb7a43e2911c554c89991e1a927dde805e594",
+    "source": "PR 329 upstream integration for issue 328"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "9ed34194b4a42549fbcc516d30998d631c11f322",
+    "candidate_sha": "d9b22e6da5004b0a50e9409c1b4804af4e5cb7d9",
+    "candidate_tree": "2e6fb27891f803e9c036322e7e8d13d036e44368",
+    "changed_files": 860,
+    "premerge_sha": "e436ac856f644787c9153a24f7ce2025f403e185",
+    "pull_number": 329
   }
 }
