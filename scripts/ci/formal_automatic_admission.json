@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "c5156d92db3e6f635d96483d9bc39effd0e31208",
-    "candidate_sha": "d8b3e239b1d09a29e4a0ea45df6343c20adaffca",
-    "candidate_tree": "0c9355a9a4a4afebed6e3371efa1b9d1d1eb6c22",
-    "check_id": 151369075021,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 49203009174,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "72836f994d8002fcecef624e0deadf38bd5188fa",
-    "native_attempt": 2,
-    "native_job": 151369212454,
-    "proof_sha256": "46cbbd5dadd166e8732dc65df76b94f4d09c58567ff749234b95ec1e01198c22",
-    "pull_number": 323
-  },
-  "archive": {
-    "bytes": 2038,
-    "commit": "b999d15cdec5c62f22138baeab212ef7d7085b6a",
-    "path": "preparation/pr325-2bed5ea0-reviewed.zip",
-    "sha256": "0a235f5449cc3f195223bb1a12960d63db3b434b2f62764df199e9d7ce3438d5"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v32",
-  "expires_at": 1797229177,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 49206441977,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "8b8fc6be9371a30266ca1dc8ae6de1d9",
-  "not_before": 1797219517,
-  "review": {
-    "authority": "Independent Codex project reviewer",
-    "scope": "PR 325 on merged PR 323. Per-request reasoning on managed text, catalog policy and total completion accounting.",
-    "sha256": "3ae6b7604d7e1b2739a417bf8a3bbb028cf9e288b6b9ece027a32413cd8c6afd",
-    "source": "PR 325 personal reasoning policy for issue 324"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "72836f994d8002fcecef624e0deadf38bd5188fa",
     "candidate_sha": "2bed5ea06647c483230978d32f88dd51fb3cfbc6",
     "candidate_tree": "bde951dc007b609a9d102d6ac8605bbfbe043795",
-    "changed_files": 5,
-    "premerge_sha": "38b901b61b123e0a19a54b8004efc2486c6082f1",
+    "check_id": 151379904232,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 49206441977,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "62c31a3ea3b6f8d244b721f9469cf06158347b95",
+    "native_attempt": 2,
+    "native_job": 151380033766,
+    "proof_sha256": "2bed6c9c46ca5c41a4b01b5556925819b45735cc9a83bf3e06984e6735547494",
     "pull_number": 325
+  },
+  "archive": {
+    "bytes": 2179,
+    "commit": "3ad8d385911e14eb5d23d958ece9c7507761752a",
+    "path": "preparation/pr327-ce584cea-reviewed.zip",
+    "sha256": "6f0ef536d6b4c9dbe15c3f3f4fb6e584145c08faaf2ca210d7d26bed58044bba"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v33",
+  "expires_at": 1797231490,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 49210993048,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "d44cc6ac43498a0c3757ce7ad01fa94b",
+  "not_before": 1797221830,
+  "review": {
+    "authority": "Independent Codex project reviewer",
+    "scope": "PR 327 on merged PR 325. Opt-in authenticated preview paths for personal drawing history.",
+    "sha256": "4573a1d049afad37f641e1610da4b210cc466898c61de89a62e4b245483172c7",
+    "source": "PR 327 personal drawing preview for issue 326"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "62c31a3ea3b6f8d244b721f9469cf06158347b95",
+    "candidate_sha": "ce584cea3d6f120c4d1dbc2ddaaa2cd31d026b3e",
+    "candidate_tree": "c7ae2c970432a5d23ceb7a21409d6db9317a1e0b",
+    "changed_files": 5,
+    "premerge_sha": "6188d0c0262e601f606647fb2b4b5d9bfd9fd797",
+    "pull_number": 327
   }
 }
