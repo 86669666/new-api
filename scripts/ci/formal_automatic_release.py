@@ -129,18 +129,18 @@ def unique_run(policy, reader, active, control, run_id):
 
 
 # Only this reviewed PR may use a chain instead of one direct child of main.
-PR310_CHAIN = (
-    ('81a37f8e44ad533754ea8130213058015a53a677', '7b05fc1ddef9db6e38d7b2d0cf9874ac7b57b45c'),
-    ('e36c7b774d4b15b2f388176ca9a9e1c670776c79', '2b426bc0e27f22a2dd6a44503ce0aef1ff8a63cb'),
-    ('4d7fcd784856a941d590ad825868f57ed9f01de4', '6de660e1619bd00854b16b1568c35bb50905afba'),
+PR319_CHAIN = (
+    ('606c7d9f49619549d1d40e95516fa0a8ec3a32fa', 'ec71669d5b0e8676ca27338b5e65d97ad9034552'),
+    ('efb02f56c5c9498d185996959b0f8ffd603a463b', 'c18fabae1669cc0e76a9b7d6becc3910ae19a98f'),
+    ('1ac54773b1ada5711b95f2699fc99d5e8a36eab5', 'c26422502465be0c16521324b7321782f84671ef'),
 )
 
 def verify_chain(policy, reader, pr, subject):
     parent = subject['base_sha']
-    if subject['pull_number'] == 310:
-        policy.require(subject == {'base_sha': '34a7966ead9e7b3ae50db282c3aad5f5053258de', 'candidate_sha': '4d7fcd784856a941d590ad825868f57ed9f01de4', 'candidate_tree': '6de660e1619bd00854b16b1568c35bb50905afba', 'changed_files': 19, 'premerge_sha': '0eb49ccf4558bfa3b3d0f3ed4d6e260cd8ce758f', 'pull_number': 310},
-                       'unregistered PR 310 subject')
-        chain = PR310_CHAIN
+    if subject['pull_number'] == 319:
+        policy.require(subject == {'base_sha': '238c142a348c1a45bf8cac507208e94874280e75', 'candidate_sha': '1ac54773b1ada5711b95f2699fc99d5e8a36eab5', 'candidate_tree': 'c26422502465be0c16521324b7321782f84671ef', 'changed_files': 4, 'premerge_sha': 'e3ab02b23ca665e9bc3be45be2cb46c4186fdaa6', 'pull_number': 319},
+                       'unregistered PR 319 subject')
+        chain = PR319_CHAIN
     else:
         chain = ((subject['candidate_sha'], subject['candidate_tree']),)
     policy.require(pr['commits'] == len(chain), 'unexpected commit count')
@@ -224,7 +224,7 @@ def verify_run(policy, reader, admission, run_id, control, ref, now, *, state):
     require = policy.require
     run = reader.latest_run(run_id)
     repository_id = 1423238398
-    policy.require(ref == 'refs/heads/codex/formal-quality-auto-v27' and admission['mode'] == 'release',
+    policy.require(ref == 'refs/heads/codex/formal-quality-auto-v28' and admission['mode'] == 'release',
                    'wrong single-use release ref')
     unique_run(policy, reader, admission, control, run_id)
     read_main(policy, reader, admission['subject']['base_sha'])

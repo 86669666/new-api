@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "6e39417c96fba845ddc883968ffae36662a6af1c",
-    "candidate_sha": "a37b43441d2c217a41744311c4268b1c78413699",
-    "candidate_tree": "bb04cf4bf2f48f7346c977c26c78b9c8adc1f339",
-    "check_id": 151300270767,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 49181024750,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "001ff23db51e0e06dc928c27f651009d46ab6aee",
-    "native_attempt": 2,
-    "native_job": 151300397276,
-    "proof_sha256": "c92f41578f29381e2e6c3682984b306a637d5f9f8114c21e28939433d402657a",
-    "pull_number": 316
-  },
-  "archive": {
-    "bytes": 3437,
-    "commit": "e1d1876553dfacf32d0905d5fda3d5b2924c81b2",
-    "path": "preparation/pr318-8a78521c-reviewed.zip",
-    "sha256": "c300ce8e7dcc2b63ef454f5e18610290b723be88eb839312cde6b946e57f06a5"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v27",
-  "expires_at": 1797218030,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 49184918668,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "4ca0da090a6e2f6ad5a1030f4a9837d1",
-  "not_before": 1797208370,
-  "review": {
-    "authority": "Independent Codex project reviewer",
-    "scope": "PR 318 on merged PR 316. Metered personal wallet, private transport, atomic same-store consumption log and usage. Default off.",
-    "sha256": "1e04993d85b1406e4cc4d32bef5174f2b94534a741c101c2e079c0e535df0e85",
-    "source": "PR 318 managed personal chat for issue 317"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "001ff23db51e0e06dc928c27f651009d46ab6aee",
     "candidate_sha": "8a78521c6fa8efd50ea1423531e3487ee8ec2999",
     "candidate_tree": "50c0c6eff82a28c232dc113cfe805b7f84f0aabf",
-    "changed_files": 8,
-    "premerge_sha": "a0fff41a0cab4adb9b9cb3ff7a6fe754fdf0a7d7",
+    "check_id": 151310915701,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 49184918668,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "238c142a348c1a45bf8cac507208e94874280e75",
+    "native_attempt": 2,
+    "native_job": 151311041621,
+    "proof_sha256": "bd4917e536b216d8b87c183f766621f32665d4c04db1d88280bdf6247a8e089d",
     "pull_number": 318
+  },
+  "archive": {
+    "bytes": 2162,
+    "commit": "7b520048c62348dff8789e352dc0cff25773d2e7",
+    "path": "preparation/pr319-1ac54773-reviewed.zip",
+    "sha256": "b16abe0eea7ca70fc5167515be568f2f0f9fc2988023185ef15f1659024f867f"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v28",
+  "expires_at": 1797222164,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 49193256589,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "b51090549c782fea656e6223bccde57b",
+  "not_before": 1797212504,
+  "review": {
+    "authority": "Independent Codex project reviewer",
+    "scope": "PR 319 on merged PR 318. Personal model list, managed text stream, account reads and discovery contract checks. No runtime changes.",
+    "sha256": "7c6a931734989c11110eedf252eed7d8c1e18a9506397759d6bcac9a86b97228",
+    "source": "PR 319 personal OAuth contracts for issue 3"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "238c142a348c1a45bf8cac507208e94874280e75",
+    "candidate_sha": "1ac54773b1ada5711b95f2699fc99d5e8a36eab5",
+    "candidate_tree": "c26422502465be0c16521324b7321782f84671ef",
+    "changed_files": 4,
+    "premerge_sha": "e3ab02b23ca665e9bc3be45be2cb46c4186fdaa6",
+    "pull_number": 319
   }
 }
