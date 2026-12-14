@@ -128,21 +128,9 @@ def unique_run(policy, reader, active, control, run_id):
                    'duplicate or missing workflow intent')
 
 
-# Only this reviewed PR may use a chain instead of one direct child of main.
-PR319_CHAIN = (
-    ('606c7d9f49619549d1d40e95516fa0a8ec3a32fa', 'ec71669d5b0e8676ca27338b5e65d97ad9034552'),
-    ('efb02f56c5c9498d185996959b0f8ffd603a463b', 'c18fabae1669cc0e76a9b7d6becc3910ae19a98f'),
-    ('1ac54773b1ada5711b95f2699fc99d5e8a36eab5', 'c26422502465be0c16521324b7321782f84671ef'),
-)
-
 def verify_chain(policy, reader, pr, subject):
     parent = subject['base_sha']
-    if subject['pull_number'] == 319:
-        policy.require(subject == {'base_sha': '12d663ebdf7bf98104bcbc21321879b02fbdb143', 'candidate_sha': '1ac54773b1ada5711b95f2699fc99d5e8a36eab5', 'candidate_tree': 'c26422502465be0c16521324b7321782f84671ef', 'changed_files': 4, 'premerge_sha': 'e3ab02b23ca665e9bc3be45be2cb46c4186fdaa6', 'pull_number': 319},
-                       'unregistered PR 319 subject')
-        chain = PR319_CHAIN
-    else:
-        chain = ((subject['candidate_sha'], subject['candidate_tree']),)
+    chain = ((subject['candidate_sha'], subject['candidate_tree']),)
     policy.require(pr['commits'] == len(chain), 'unexpected commit count')
     for sha, tree in chain:
         commit = reader.commit(sha)
@@ -224,7 +212,7 @@ def verify_run(policy, reader, admission, run_id, control, ref, now, *, state):
     require = policy.require
     run = reader.latest_run(run_id)
     repository_id = 1423238398
-    policy.require(ref == 'refs/heads/codex/formal-quality-auto-v29' and admission['mode'] == 'release',
+    policy.require(ref == 'refs/heads/codex/formal-quality-auto-v30' and admission['mode'] == 'release',
                    'wrong single-use release ref')
     unique_run(policy, reader, admission, control, run_id)
     read_main(policy, reader, admission['subject']['base_sha'])

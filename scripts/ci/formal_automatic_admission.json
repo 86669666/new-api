@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "238c142a348c1a45bf8cac507208e94874280e75",
-    "candidate_sha": "1ac54773b1ada5711b95f2699fc99d5e8a36eab5",
-    "candidate_tree": "c26422502465be0c16521324b7321782f84671ef",
-    "check_id": 151338118399,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 49193256589,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "12d663ebdf7bf98104bcbc21321879b02fbdb143",
-    "native_attempt": 2,
-    "native_job": 151338252301,
-    "proof_sha256": "2e8af37bec0ecf0c7beb343b0f9868edd9fa55dff78ff3169eaaf5761bc1bea3",
-    "pull_number": 319
-  },
-  "archive": {
-    "bytes": 2019,
-    "commit": "d7dacc568bf9e3de73adbde5a3892c1dcd23b956",
-    "path": "preparation/pr320-121ddc30-reviewed.zip",
-    "sha256": "10aa612de80e983b0bcaf6c111594c524eb6115f2cdd91bf73562856e7c565d2"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v29",
-  "expires_at": 1797223600,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 49195490024,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "5b088777e689e4bdbc0ae9be5afec6b7",
-  "not_before": 1797213940,
-  "review": {
-    "authority": "Independent Codex project reviewer",
-    "scope": "PR 320 on merged PR 319. Five generic task operations, registration coverage and drift checks. No runtime changes.",
-    "sha256": "4b121200eb95a818102cfa27ce5b1e60344e3022fd50e614ec59b77658bc7b7b",
-    "source": "PR 320 generic task contracts for issue 3"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "12d663ebdf7bf98104bcbc21321879b02fbdb143",
     "candidate_sha": "121ddc3056b8482ac221a9b7953f05cee2236b4e",
     "candidate_tree": "ee3763dc0d63e75d729c0b01d2896dbd12dac54d",
-    "changed_files": 3,
-    "premerge_sha": "82504b829808e0534f840f8620a21a05b1270e49",
+    "check_id": 151345115171,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 49195490024,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "3141a7c24011602e51ce8a3f7125d4352e51d561",
+    "native_attempt": 2,
+    "native_job": 151345251360,
+    "proof_sha256": "aa2c7ca9fa8f33552906eba985ba61b0a7575817f9537e1120f14878a9d3f412",
     "pull_number": 320
+  },
+  "archive": {
+    "bytes": 2025,
+    "commit": "8ba358a95b7fdb02c3348375ce0927ddb7877857",
+    "path": "preparation/pr321-24f99106-reviewed.zip",
+    "sha256": "af2d78138e9f8877003802525a0fe3b6897946e3c1b2caca7f6c10fb72a2c708"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v30",
+  "expires_at": 1797224576,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 49197763519,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "5efcdb6372eca414f0738c36f8b38d78",
+  "not_before": 1797214916,
+  "review": {
+    "authority": "Independent Codex project reviewer",
+    "scope": "PR 321 on merged PR 320. Optional exact-ID administrator facts on authorized personal catalog rows. No pricing or grant changes.",
+    "sha256": "f63b7722e91c818c25580a134c8d0f00db2f5c75b0c847f8b782c6ba8906902a",
+    "source": "PR 321 visible model metadata for issue 17"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "3141a7c24011602e51ce8a3f7125d4352e51d561",
+    "candidate_sha": "24f99106faf82ccb548f789e28d838351f0a1c5a",
+    "candidate_tree": "e88a1ca58a43599efc2f8d065c6ece282275af86",
+    "changed_files": 6,
+    "premerge_sha": "250a2af12c5648c325314df39a5ac51f47621c97",
+    "pull_number": 321
   }
 }
