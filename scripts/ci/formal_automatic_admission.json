@@ -1,49 +1,49 @@
 {
   "anchor": {
-    "base_sha": "62c31a3ea3b6f8d244b721f9469cf06158347b95",
-    "candidate_sha": "ce584cea3d6f120c4d1dbc2ddaaa2cd31d026b3e",
-    "candidate_tree": "c7ae2c970432a5d23ceb7a21409d6db9317a1e0b",
-    "check_id": 151393936964,
-    "hosted": {
-      "attempt": 1,
-      "run_id": 49210993048,
-      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-    },
-    "merge_sha": "9ed34194b4a42549fbcc516d30998d631c11f322",
-    "native_attempt": 2,
-    "native_job": 151394080920,
-    "proof_sha256": "f860fff1dadd0c661ba6955d88dc661bbcb774b7e025bde4eb03cc1f76a15536",
-    "pull_number": 327
-  },
-  "archive": {
-    "bytes": 2141,
-    "commit": "f8b6bb0c37345b2d5c923e05aea868b24528deaa",
-    "path": "preparation/pr329-d9b22e6d-reviewed.zip",
-    "sha256": "a38770f3a26979d2ecfc7d2f07b6b55ad39f7671fc14ffd6c5e0a23c14075d49"
-  },
-  "control_ref": "refs/heads/codex/formal-quality-auto-v34",
-  "expires_at": 1797236210,
-  "hosted": {
-    "attempt": 1,
-    "run_id": 49220360555,
-    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
-  },
-  "mode": "release",
-  "nonce": "eda9d5662d98d67a80de91ecfb8fd480",
-  "not_before": 1797226550,
-  "review": {
-    "authority": "Independent Codex project reviewer",
-    "scope": "PR 329 on merged PR 327. Merge 75bc8dcf with retained personal OAuth, settlement and release controls.",
-    "sha256": "b251b979a6133842bc69b281a3ccb7a43e2911c554c89991e1a927dde805e594",
-    "source": "PR 329 upstream integration for issue 328"
-  },
-  "schema": "box-formal-automation/v1",
-  "subject": {
     "base_sha": "9ed34194b4a42549fbcc516d30998d631c11f322",
     "candidate_sha": "d9b22e6da5004b0a50e9409c1b4804af4e5cb7d9",
     "candidate_tree": "2e6fb27891f803e9c036322e7e8d13d036e44368",
-    "changed_files": 860,
-    "premerge_sha": "e436ac856f644787c9153a24f7ce2025f403e185",
+    "check_id": 151425849670,
+    "hosted": {
+      "attempt": 1,
+      "run_id": 49220360555,
+      "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+    },
+    "merge_sha": "ae1ada686513f3fbf7694411f2d9a5fe477a03d7",
+    "native_attempt": 2,
+    "native_job": 151425991054,
+    "proof_sha256": "b5dae3458474c17c1f9733a3ae1cae88c44576497dbbfc6c9ec65880cb80fd75",
     "pull_number": 329
+  },
+  "archive": {
+    "bytes": 3166,
+    "commit": "892c48a881f058303eb2e25474bfdd18a018ef5d",
+    "path": "preparation/pr332-5a0e6715-reviewed.zip",
+    "sha256": "46cf1a80615b747cd66f43d7a0fd485ab810da915373c9b3fe46e48c0c7aded0"
+  },
+  "control_ref": "refs/heads/codex/formal-quality-auto-v35",
+  "expires_at": 1797244246,
+  "hosted": {
+    "attempt": 1,
+    "run_id": 49238096814,
+    "workflow_blob": "c123990e4a8c9fd981b721455a8edbc65b62dfc5"
+  },
+  "mode": "release",
+  "nonce": "c0250134e933e4c21f20a0d850d9d4c2",
+  "not_before": 1797234586,
+  "review": {
+    "authority": "Independent Codex project reviewer",
+    "scope": "PR 332 on merged PR 329. Role and status enforcement, keyless direct navigation and previous preset compatibility.",
+    "sha256": "ad3f6bde3af9731ca7c8679e5d4109d589aa16befb87311f188b561d97a61a60",
+    "source": "PR 332 playground and direct navigation for issue 331"
+  },
+  "schema": "box-formal-automation/v1",
+  "subject": {
+    "base_sha": "ae1ada686513f3fbf7694411f2d9a5fe477a03d7",
+    "candidate_sha": "5a0e67158c28c6c757bc1d03669d92c5a60be0cd",
+    "candidate_tree": "8b5f00e7d3fa3a892be73faf5a85240d45447857",
+    "changed_files": 34,
+    "premerge_sha": "4cdf714864776f6b94aff77764a60c4835ace17a",
+    "pull_number": 332
   }
 }

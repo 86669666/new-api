@@ -129,16 +129,6 @@ def unique_run(policy, reader, active, control, run_id):
 
 
 def verify_chain(policy, reader, pr, subject):
-    # The one reviewed upstream merge. Remove this pin with the next admission.
-    pinned = {'pull_number': 329, 'base_sha': '9ed34194b4a42549fbcc516d30998d631c11f322', 'candidate_sha': 'd9b22e6da5004b0a50e9409c1b4804af4e5cb7d9', 'candidate_tree': '2e6fb27891f803e9c036322e7e8d13d036e44368', 'premerge_sha': 'e436ac856f644787c9153a24f7ce2025f403e185', 'changed_files': 860}
-    if subject['pull_number'] == 329 or subject['candidate_sha'] == pinned['candidate_sha']:
-        policy.require(subject == pinned and pr['commits'] == 215, 'wrong upstream merge subject')
-        commit = reader.commit(pinned['candidate_sha'])
-        policy.require(commit['sha'] == pinned['candidate_sha'] and
-                       commit['tree']['sha'] == pinned['candidate_tree'] and
-                       [row['sha'] for row in commit['parents']] == [pinned['base_sha'], '75bc8dcf80e506f6b10667a4729bac5037f32a70'],
-                       'wrong upstream merge parents or tree')
-        return
     parent = subject['base_sha']
     chain = ((subject['candidate_sha'], subject['candidate_tree']),)
     policy.require(pr['commits'] == len(chain), 'unexpected commit count')
@@ -222,7 +212,7 @@ def verify_run(policy, reader, admission, run_id, control, ref, now, *, state):
     require = policy.require
     run = reader.latest_run(run_id)
     repository_id = 1423238398
-    policy.require(ref == 'refs/heads/codex/formal-quality-auto-v34' and admission['mode'] == 'release',
+    policy.require(ref == 'refs/heads/codex/formal-quality-auto-v35' and admission['mode'] == 'release',
                    'wrong single-use release ref')
     unique_run(policy, reader, admission, control, run_id)
     read_main(policy, reader, admission['subject']['base_sha'])
