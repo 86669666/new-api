@@ -49,6 +49,10 @@ def approved_ci_transition(policy, admission):
         binding = {key: admission[key] for key in ('anchor', 'subject', 'hosted')}
         return (admission['hosted']['workflow_blob'] == admission['anchor']['hosted']['workflow_blob'] and
                 policy.consumer.digest(binding) == '544390e63a635da5c034d7c2820dd3f654c47aa373475f4f649526fe8405977f')
+    if admission['control_ref'] == 'refs/heads/codex/formal-quality-auto-v39':
+        binding = {key: admission[key] for key in ('anchor', 'subject', 'hosted')}
+        return (admission['hosted']['workflow_blob'] == admission['anchor']['hosted']['workflow_blob'] and
+                policy.consumer.digest(binding) == 'b4c6b508047defe509f383306147e4c0acbfbe1a68d170c3b8d75a59ea40e86e')
     return admission['hosted']['workflow_blob'] == admission['anchor']['hosted']['workflow_blob']
 
 
@@ -143,21 +147,7 @@ def unique_run(policy, reader, active, control, run_id):
 
 def verify_chain(policy, reader, pr, subject):
     parent = subject['base_sha']
-    if subject['pull_number'] == 340:
-        policy.require(policy.REPOSITORY == '86669666/new-api' and subject == {
-            'pull_number': 340, 'changed_files': 22,
-            'base_sha': '2f6968249ed02b7a30ad73949b159dc0daefb6b8',
-            'candidate_sha': 'd25469c13d751a5b85ee218a64fa186cf10ed65a',
-            'candidate_tree': 'c1113cd5e7df629dabc2e95be1da042403acfc4c',
-            'premerge_sha': '5be2e9f202775f3d5bac3f4d0392c8f904d2bbf4',
-        }, 'wrong PR 340 subject')
-        chain = (
-            ('ccd39178cf74917970f3dcc3311622bf18d11782', 'd4a9b8f836d209853a5eb43dd30d031d5ae1dc05'),
-            ('3274d6b1cf3e6577681544eaf49ca9bf9d3d901a', 'f22aa088c438a3fca6ba97f591768eca52673e43'),
-            (subject['candidate_sha'], subject['candidate_tree']),
-        )
-    else:
-        chain = ((subject['candidate_sha'], subject['candidate_tree']),)
+    chain = ((subject['candidate_sha'], subject['candidate_tree']),)
     policy.require(pr['commits'] == len(chain), 'unexpected commit count')
     for sha, tree in chain:
         commit = reader.commit(sha)
@@ -239,7 +229,7 @@ def verify_run(policy, reader, admission, run_id, control, ref, now, *, state):
     require = policy.require
     run = reader.latest_run(run_id)
     repository_id = 1423238398
-    policy.require(ref == 'refs/heads/codex/formal-quality-auto-v38' and admission['mode'] == 'release',
+    policy.require(ref == 'refs/heads/codex/formal-quality-auto-v39' and admission['mode'] == 'release',
                    'wrong single-use release ref')
     unique_run(policy, reader, admission, control, run_id)
     read_main(policy, reader, admission['subject']['base_sha'])
